@@ -361,6 +361,61 @@ main{max-width:1120px;padding:28px 24px 16px}.site-head{margin-bottom:26px}.bran
  .flashcard-secondary{font-size:12px}
 }
 
+
+/* Universal interaction language: every control visibly responds to input. */
+button{
+  position:relative;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s ease,
+    background-color .16s ease,border-color .16s ease,color .16s ease,filter .16s ease;
+}
+button:hover:not(:disabled){filter:brightness(1.035);box-shadow:0 5px 14px rgba(23,60,54,.12)}
+button:active:not(:disabled),button.is-clicked:not(:disabled){transform:translateY(1px) scale(.965);filter:brightness(.94);box-shadow:inset 0 2px 5px rgba(0,0,0,.16)}
+button:focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 48%,transparent);outline-offset:3px;z-index:2}
+button:disabled{cursor:not-allowed;opacity:.42;filter:saturate(.55);box-shadow:none}
+button.on,button[aria-pressed="true"]{box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 16%,transparent),0 5px 14px rgba(23,60,54,.12)}
+@keyframes button-confirm{0%{transform:scale(1)}35%{transform:scale(.94)}70%{transform:scale(1.035)}100%{transform:scale(1)}}
+button.is-clicked{animation:button-confirm .34s ease-out}
+.learning-actionbar button,.flashcard-actionbar button{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  min-height:48px;padding:8px 16px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--ac) 22%,var(--bd));
+  background:var(--card);color:var(--fg);font-weight:800;
+  box-shadow:0 3px 10px rgba(23,60,54,.07);
+}
+.learning-actionbar button::before,.flashcard-actionbar button::before{
+  content:"";width:30px;height:30px;flex:0 0 30px;border-radius:50%;
+  display:inline-grid;place-items:center;background:var(--soft);color:var(--ac);
+  font-size:16px;font-weight:900;line-height:1;
+}
+.learning-actionbar #learningCheck::before{content:"✓"}
+.learning-actionbar #learningHint::before{content:"✦"}
+.learning-actionbar #learningNext::before{content:"→"}
+.learning-actionbar #learningVocabCard::before{content:"▤"}
+.flashcard-actionbar #pv::before{content:"‹"}
+.flashcard-actionbar #flipCard::before{content:"↻"}
+.flashcard-actionbar #nx::before{content:"›"}
+.flashcard-actionbar #sh::before{content:"⤨"}
+.flashcard-actionbar #dn::before{content:"✓"}
+.learning-actionbar button.pri,.flashcard-actionbar button.pri{
+  background:var(--ac);border-color:var(--ac);color:var(--acf);
+  box-shadow:0 5px 14px color-mix(in srgb,var(--ac) 25%,transparent);
+}
+.learning-actionbar button.pri::before,.flashcard-actionbar button.pri::before{
+  background:rgba(255,255,255,.18);color:inherit;
+}
+.learning-actionbar #learningNext:disabled{opacity:.38}
+.flashcard-actionbar #flipCard{min-width:190px}
+@media(max-width:600px){
+ .learning-actionbar button,.flashcard-actionbar button{min-height:48px;padding:7px 10px;font-size:13px}
+ .learning-actionbar button::before,.flashcard-actionbar button::before{width:28px;height:28px;flex-basis:28px}
+}
+@media(prefers-reduced-motion:reduce){
+ button{transition:none!important}
+ button.is-clicked{animation:none!important}
+}
+
 </style></head>
 <body><main>
 <div class="bismillah-wrap"><img src="bismillah_text_green.png" alt="بسم الله الرحمن الرحیم" class="bismillah-image"><div class="bismillah-rule"><span>✦</span></div></div>
@@ -477,4 +532,5 @@ main{max-width:1120px;padding:28px 24px 16px}.site-head{margin-bottom:26px}.bran
 <script src="app-bootstrap.js?v=20261127-curated-vocabulary-linking" defer></script>
 <script src="term-loader.js?v=20261127-postpaint-timer" defer></script>
 <script src="verb-treasury.js" defer></script>\n<script src="term-portal.js?v=20261127-postpaint-timer" defer></script>
+<script src="button-feedback.js" defer></script>
 </body></html>
