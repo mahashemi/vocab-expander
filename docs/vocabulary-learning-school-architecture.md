@@ -208,6 +208,14 @@ Do not generate exercises for every item by force. A phrase may be suitable for 
 
 **Release gates:** representative words and phrases from every term/book; deterministic and explainable mode choice; independent tests for prompt/validation/variants/hints/scoring/progress; refresh-safe progress; safe legacy migration; no invented OCR data; all term audits, browser regressions and performance budgets pass.
 
+## Confidence and readiness evidence (phase 1)
+
+A new pure estimator in `website/learning/confidence-estimator.js` reports a **confidence/readiness estimate**, not a clinical or guaranteed measure of mastery. It consumes existing attempt events only and never changes source vocabulary, the legacy completion store, or spaced-review dates.
+
+The estimate considers the five most recent attempts, independent correct retrieval (no hint), recent streak, learning-mode diversity, and elapsed time between independent successes. A recent error forces a `revisit` state and caps the estimate. The label `provisionally-secure` requires at least four attempts, three consecutive correct answers, at least three independent correct answers, at least two learning modes, at least one day between independent successes, and a latest correct answer without a hint. Otherwise the score is capped below the secure threshold.
+
+The module returns its evidence and reasons so the interface can explain why a word needs more practice. Raw accuracy remains a separate statistic and must never be relabelled as mastery. The first phase is intentionally isolated; integrating these labels into learner-facing summaries follows after tests and UX review.
+
 ## 10. Non-negotiable safeguards
 
 - OCR originals are read-only.
