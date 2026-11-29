@@ -95,6 +95,37 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
     console.log('PASS: Imla and Skip-gram remain available after semantic enrichment');
 
+    await page.locator('[data-mode="imla-school"]').click();
+    await waitFor(page, '!!document.querySelector(".imla-family") && !!document.querySelector(".learning-actionbar")', 'Shared Persian Spelling School renders with its letter-family guide and action bar');
+    const spellingUx = await page.evaluate(() => ({
+      position: getComputedStyle(document.querySelector('.learning-actionbar')).position,
+      controls: ['learningCheck','learningHint','learningNext','learningVocabCard'].every(id => !!document.getElementById(id)),
+      family: document.querySelector('.imla-family')?.innerText || '',
+      term: document.querySelector('.learning-progress-line')?.innerText || ''
+    }));
+    if (spellingUx.position !== 'sticky' || !spellingUx.controls || !spellingUx.family) {
+      throw new Error('Shared spelling practice controls are not accessible/sticky: ' + JSON.stringify(spellingUx));
+    }
+    await page.locator('#learningCheck').click();
+    await page.waitForSelector('#learningFeedback .learning-feedback', { timeout: 10000 });
+    await page.locator('#learningNext').click();
+    console.log('PASS: Shared spelling mode supports check/feedback/next without scrolling to a separate control row');
+
+    await page.evaluate(() => window.ensureAllTermsLoaded());
+    await page.evaluate(() => window.gotoTab('cards'));
+    await waitFor(page, '!!document.querySelector(".flashcard-actionbar") && !!document.querySelector(".flashcard-card")', 'Flashcards render the redesigned card and sticky controls');
+    const flashcardUx = await page.evaluate(() => ({
+      position: getComputedStyle(document.querySelector('.flashcard-actionbar')).position,
+      controls: ['pv','flipCard','nx','sh','dn'].every(id => !!document.getElementById(id)),
+      cardHeight: Math.round(document.querySelector('.flashcard-card').getBoundingClientRect().height)
+    }));
+    if (flashcardUx.position !== 'sticky' || !flashcardUx.controls || flashcardUx.cardHeight < 220) {
+      throw new Error('Flashcard controls or card layout regressed: ' + JSON.stringify(flashcardUx));
+    }
+    await page.locator('#flipCard').click();
+    await page.waitForSelector('.flashcard-card.is-revealed', { timeout: 10000 });
+    console.log('PASS: Flashcards provide larger cards and sticky Previous/Flip/Next/Shuffle/Memorized actions');
+
     // Measure the same click-to-first-exercise path on a mobile viewport
     // with the same 3G-like network and 4x CPU throttling used by the site baseline.
     const mobileContext = await browser.newContext({
