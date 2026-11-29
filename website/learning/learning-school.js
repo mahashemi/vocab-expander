@@ -190,6 +190,7 @@
   });
   if(answer&&spelling){answer.addEventListener("dragover",event=>event.preventDefault());answer.addEventListener("drop",event=>{event.preventDefault();if(!checked){const value=event.dataTransfer.getData("text/plain");answer.value=spelling.type==="missing"?value:answer.value+value;answer.focus()}})}
   $("#learningCheck").onclick=check;$("#learningNext").onclick=next;$("#learningHint").onclick=hint;
+  // Recommendations are explicit suggestions; never switch the learner’s mode automatically.
   const recommendedButton=$("#learningTryRecommended");
   if(recommendedButton)recommendedButton.onclick=async()=>{
    const nextMode=recommendedButton.dataset.mode;
