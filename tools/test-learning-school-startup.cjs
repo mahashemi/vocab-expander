@@ -137,8 +137,12 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Round icon controls or click confirmation are missing: ' + JSON.stringify(buttonPolish));
     }
     console.log('PASS: round icon controls, tactile click animation and global click confirmation are active');
+    const readinessBefore=await page.locator('#learningReadiness').getAttribute('data-status');
+    if(readinessBefore!=='new') throw new Error('A never-practised item should begin as not assessed: '+readinessBefore);
     await page.locator('#learningCheck').click();
     await page.waitForSelector('#learningFeedback .learning-feedback', { timeout: 10000 });
+    const readinessAfter=await page.locator('#learningReadiness').getAttribute('data-status');
+    if(readinessAfter!=='revisit') throw new Error('A recent incorrect answer should immediately lower recall readiness: '+readinessAfter);
     await page.locator('#learningNext').click();
     console.log('PASS: Shared spelling mode supports check/feedback/next without scrolling to a separate control row');
 

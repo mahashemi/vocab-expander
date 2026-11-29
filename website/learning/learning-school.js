@@ -70,6 +70,22 @@
  function progressModeId(){return mode==="meaning-recall"?"meaning-recall-"+meaningLanguage:mode}
  function buildReviewMap(){reviewMap=new Map();for(const event of history()){const key=reviewKey(event.itemId,event.modeId);if(!reviewMap.has(key))reviewMap.set(key,[]);reviewMap.get(key).push(event)}reviewMapBuilt=true}
  function reviewFor(item){return window.VocabReviewScheduler.evaluate(reviewMap.get(reviewKey(canonicalItemId(item.id,null,item),progressModeId()))||[])}
+ function confidenceFor(item){
+  const itemId=canonicalItemId(item.id,null,item);
+  return window.VocabLearningConfidence.evaluate(history().filter(event=>String(event.itemId)===String(itemId)));
+ }
+ const readinessLabels={"new":"Not assessed","revisit":"Needs review","building":"Building","developing":"Developing","provisionally-secure":"Provisionally secure"};
+ function updateReadiness(item){
+  const element=$("#learningReadiness");if(!element)return;
+  const result=confidenceFor(item),label=readinessLabels[result.status]||"Building";
+  const labelNode=element.querySelector("[data-readiness-label]"),scoreNode=element.querySelector("[data-readiness-score]");
+  if(labelNode)labelNode.textContent=label;
+  if(scoreNode)scoreNode.textContent=result.confidence+"%";
+  const explanation=result.reasons.join(" ");
+  element.title=explanation;
+  element.setAttribute("aria-label","Recall confidence: "+label+", "+result.confidence+" percent. "+explanation);
+  element.dataset.status=result.status;
+ }
  function eligibleRows(){
   const selected=modeRegistry.get(mode);
   let candidates=items().filter(x=>term==="all"||Number(x.bk)===Number(term));
@@ -144,7 +160,7 @@
   const root=$("#learningExercise");if(!root)return;
   if(showMistakes){renderNotebook();return}
   if(!current){root.innerHTML='<div class="panel"><h3>No eligible items in this selection</h3><p>Try another term, mode or queue. Items without a reliable meaning or usable spelling are intentionally excluded.</p></div>';return}
-  const meaningMode=mode==="meaning-recall",meaning=meaningMode?current.fa:(current.en||current.sem?.enMeaning||""),shown=mode==="skip-gram"?modes[mode].mask(prompt):"",review=reviewFor(current);
+  const meaningMode=mode==="meaning-recall",meaning=meaningMode?current.fa:(current.en||current.sem?.enMeaning||""),shown=mode==="skip-gram"?modes[mode].mask(prompt):"",review=reviewFor(current),confidence=confidenceFor(current);
   const state=review.isNew?"New item":review.due?"Due for review":review.weak?"Needs review":"In practice";
   const instruction=meaningMode?(meaningLanguage==="en"?"Write the English meaning":"اكتب المعنى بالعربية"):(mode==="imla-school"?"Persian spelling · sound, shape and meaning":"Recall the Persian spelling");
   const context=current.xf||"";
@@ -157,7 +173,7 @@
   else if(spelling?.type==="reconstruct")challenge='<p class="imla-instruction">Reconstruct the complete word. Tap the letters or type the word.</p><div class="imla-tiles" role="group" aria-label="Word letters">'+spelling.tiles.map(tile=>'<button type="button" draggable="true" class="imla-tile" aria-label="'+(tile.ch===" "?"Space":esc(tile.ch))+'" data-imla-tile="'+esc(tile.ch)+'">'+(tile.ch===" "?"␣":esc(tile.ch))+'</button>').join("")+'</div><label for="learningAnswer">Complete word</label><input id="learningAnswer" class="learning-answer" dir="rtl" lang="fa" autocomplete="off" placeholder="واژه را کامل کنید" '+(checked?"disabled":"")+'>';
   else if(spelling?.type==="sentence")challenge='<p class="imla-instruction">Complete this source-attested example sentence with the vocabulary word.</p><div class="imla-sentence" dir="rtl" lang="fa">'+esc(spelling.sentence)+'</div><label for="learningAnswer">Missing word</label><input id="learningAnswer" class="learning-answer" dir="rtl" lang="fa" autocomplete="off" placeholder="واژه را بنویسید" '+(checked?"disabled":"")+'>';
   else challenge='<label for="learningAnswer">'+(meaningMode?(meaningLanguage==="en"?"English meaning":"المعنى بالعربية"):"Your Persian answer / پاسخ شما")+'</label><input id="learningAnswer" class="learning-answer" dir="'+direction+'" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+placeholder+'" '+(checked?"disabled":"")+'>';
-  root.innerHTML='<div class="panel learning-question"><div class="learning-progress-line"><span>Question '+(index+1)+' of '+queue.length+'</span><span>Term 0'+current.bk+' · Chapter '+esc(current.ch)+'</span><span>'+esc(state)+'</span></div><h3 class="learning-meaning" '+(meaningMode?'dir="rtl" lang="fa"':"")+'>'+esc(meaning)+'</h3>'+(context?'<p class="mut" dir="rtl" lang="fa"><b>بافت:</b> '+esc(context)+'</p>':"")+(mode==="skip-gram"?'<div class="fa learning-mask" dir="rtl" lang="fa">'+esc(shown)+'</div>':"")+(spelling?'<div class="imla-family"><b>'+esc(spelling.group.label)+'</b><span>'+esc(spelling.group.kind==="same-sound"?"Same sound · choose by meaning and spelling":spelling.group.kind==="near-sound"?"Near-sound contrast · dialect may vary":"Visual letter-family · watch the dots and shape")+'</span></div>':"")+challenge+'<div class="learning-actionbar"><button class="pri" id="learningCheck" '+(checked?"disabled":"")+'>Check answer</button><button id="learningHint" '+(checked?"disabled":"")+'>Hint · '+hints+'</button><button id="learningNext" '+(!checked?"disabled":"")+'>Next →</button><button type="button" id="learningVocabCard">Vocabulary card</button></div><div id="learningFeedback" aria-live="polite"></div></div>';
+  root.innerHTML='<div class="panel learning-question"><div class="learning-progress-line"><span>Question '+(index+1)+' of '+queue.length+'</span><span>Term 0'+current.bk+' · Chapter '+esc(current.ch)+'</span><span>'+esc(state)+'</span></div><div id="learningReadiness" class="learning-readiness" role="status" data-status="'+esc(confidence.status)+'" aria-label="Recall confidence: '+esc(readinessLabels[confidence.status]||"Building")+', '+confidence.confidence+' percent. '+esc(confidence.reasons.join(" "))+'" title="'+esc(confidence.reasons.join(" "))+'"><span>Recall confidence</span><strong data-readiness-label>'+esc(readinessLabels[confidence.status]||"Building")+'</strong><span data-readiness-score>'+confidence.confidence+'%</span></div><h3 class="learning-meaning" '+(meaningMode?'dir="rtl" lang="fa"':"")+'>'+esc(meaning)+'</h3>'+(context?'<p class="mut" dir="rtl" lang="fa"><b>بافت:</b> '+esc(context)+'</p>':"")+(mode==="skip-gram"?'<div class="fa learning-mask" dir="rtl" lang="fa">'+esc(shown)+'</div>':"")+(spelling?'<div class="imla-family"><b>'+esc(spelling.group.label)+'</b><span>'+esc(spelling.group.kind==="same-sound"?"Same sound · choose by meaning and spelling":spelling.group.kind==="near-sound"?"Near-sound contrast · dialect may vary":"Visual letter-family · watch the dots and shape")+'</span></div>':"")+challenge+'<div class="learning-actionbar"><button class="pri" id="learningCheck" '+(checked?"disabled":"")+'>Check answer</button><button id="learningHint" '+(checked?"disabled":"")+'>Hint · '+hints+'</button><button id="learningNext" '+(!checked?"disabled":"")+'>Next →</button><button type="button" id="learningVocabCard">Vocabulary card</button></div><div id="learningFeedback" aria-live="polite"></div></div>';
   const answer=$("#learningAnswer");if(answer){answer.focus();answer.addEventListener("keydown",e=>{if(e.key==="Enter"&&!checked)check()});}
   root.querySelectorAll("[data-imla-choice]").forEach(button=>button.onclick=()=>{if(checked)return;$("#learningAnswer").value=button.dataset.imlaChoice;root.querySelectorAll("[data-imla-choice]").forEach(other=>other.setAttribute("aria-pressed",String(other===button)))});
   root.querySelectorAll("[data-imla-tile]").forEach(button=>{
@@ -180,7 +196,7 @@
  function check(){
   if(checked||!current)return;
   const response=$("#learningAnswer")?.value||"",result=modes[mode].validate(current,response,prompt);
-  checked=true;record(result);
+  checked=true;record(result);updateReadiness(current);
   $("#learningAnswer").disabled=true;$("#learningCheck").disabled=true;$("#learningHint").disabled=true;$("#learningNext").disabled=false;
   const sem=current.sem||{};
   const details=mode==="meaning-recall"
