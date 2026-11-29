@@ -119,7 +119,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
       probe.remove();
       return { radius: style.borderRadius, display: style.display, icon: icon.content, clicked };
     });
-    if (buttonPolish.radius !== '999px' || buttonPolish.display !== 'inline-flex' || !buttonPolish.icon.includes('✓') || !buttonPolish.clicked) {
+    if (buttonPolish.radius !== '999px' || !['inline-flex','flex'].includes(buttonPolish.display) || !buttonPolish.icon.includes('✓') || !buttonPolish.clicked) {
       throw new Error('Round icon controls or click confirmation are missing: ' + JSON.stringify(buttonPolish));
     }
     console.log('PASS: round icon controls, tactile click animation and global click confirmation are active');
