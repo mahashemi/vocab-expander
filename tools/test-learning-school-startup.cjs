@@ -151,10 +151,12 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if(readinessBefore!=='new') throw new Error('A never-practised item should begin as not assessed: '+readinessBefore);
     const suggestedMode=await page.locator('#learningTryRecommended').getAttribute('data-recommended-mode');
     if(!['imla','imla-school','skip-gram','meaning-recall-en','meaning-recall-ar'].includes(suggestedMode)) throw new Error('No eligible suggested exercise was rendered: '+suggestedMode);
+    if(!(await page.locator('#learningTryRecommended').isDisabled())) throw new Error('A suggested mode must not interrupt an unanswered exercise');
     await page.locator('#learningCheck').click();
     await page.waitForSelector('#learningFeedback .learning-feedback', { timeout: 10000 });
     const readinessAfter=await page.locator('#learningReadiness').getAttribute('data-status');
     if(readinessAfter!=='revisit') throw new Error('A recent incorrect answer should immediately lower recall readiness: '+readinessAfter);
+    if(await page.locator('#learningTryRecommended').isDisabled()) throw new Error('The suggested exercise should become available after the learner submits an answer');
     await page.locator('#learningNext').click();
     console.log('PASS: Shared spelling mode supports check/feedback/next without scrolling to a separate control row');
 
