@@ -1042,7 +1042,7 @@ function fillCh(){
 const mk=t=>esc(t).replace(/\[\[/g,"<u>").replace(/\]\]/g,"</u>");
 function exBlock(label,x){
  if(!x)return "";
- return '<div class="gex"><div class="glabel">'+esc(label)+'</div><div class="fa">'+esc(x[0]||"")+'</div><div class="tr mut">'+esc(x[1]||"")+'</div><div>'+esc(x[2]||"")+'</div></div>';
+ return '<div class="gex"><div class="glabel">'+esc(label)+'</div><div class="fa" lang="fa" dir="rtl">'+esc(x[0]||"")+'</div><div class="tr mut" lang="en" dir="ltr">'+esc(x[1]||"")+'</div><div lang="en" dir="ltr">'+esc(x[2]||"")+'</div></div>';
 }
 function semanticBlock(i){
  const s=i.sem||semanticFor(i.fa);
@@ -1052,11 +1052,11 @@ function semanticBlock(i){
  '<article class="semantic-card" lang="fa" dir="rtl"><h4>فارسی · توضیح و مترادف‌ها</h4><p>'+esc(s.faMeaning||"")+'</p>'+chips(s.faSynonyms)+'</article>'+
  '<article class="semantic-card" lang="en"><h4>English · Meaning and synonyms</h4><p>'+esc(s.enMeaning||i.en||"")+'</p>'+chips(s.enSynonyms)+'</article>'+
  '<article class="semantic-card" lang="ar" dir="rtl"><h4>العربية · المعنى والمرادفات</h4><p>'+esc(s.arMeaning||"")+'</p>'+chips(s.arSynonyms)+'</article>'+
- (s.contextNote?'<p class="semantic-context"><b>Usage note:</b> '+esc(s.contextNote)+'</p>':"")+'</section>';
+ (s.contextNote?'<p class="semantic-context" lang="en" dir="ltr"><b>Usage note:</b> '+esc(s.contextNote)+'</p>':"")+'</section>';
 }
 function sentence(i){
  let out="";
- if(i.xf)out+='<div class="ex"><div class="fa">'+mk(i.xf)+'</div><div class="tr mut">'+mk(i.xt)+'</div><div>'+mk(i.xe)+'</div></div>';
+ if(i.xf)out+='<div class="ex"><div class="fa" lang="fa" dir="rtl">'+mk(i.xf)+'</div><div class="tr mut" lang="en" dir="ltr">'+mk(i.xt)+'</div><div lang="en" dir="ltr">'+mk(i.xe)+'</div></div>';
  for(const extra of i.extraExamples||[]) out+=exBlock(extra.kind||"Additional example",[extra.fa,extra.tr,extra.en]);
  out+=semanticBlock(i);
  if(i.pos){
