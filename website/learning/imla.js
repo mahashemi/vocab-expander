@@ -38,7 +38,7 @@
   return details.reverse();
  }
  function eligible(item){return !!(item&&typeof item.fa==="string"&&item.fa.trim()&&String(item.en||item.sem?.enMeaning||"").trim()&&graphemes(item.fa).filter(c=>!separator(c)).length>=2)}
- function createPrompt(item){return {cue:String(item.en||item.sem?.enMeaning||"Translate the meaning into Persian"),context:item.xe?String(item.xe):"",target:item.fa,accepted:[item.fa,...(item.acceptedForms||[])],version:2}}
+ function createPrompt(item){return {cue:String(item.en||item.sem?.enMeaning||"Translate the meaning into Persian"),context:item.xf?String(item.xf):"",target:item.fa,accepted:[item.fa,...(item.acceptedForms||[])],version:2}}
  function validate(item,response,prompt){
   const answer=norm(response),accepted=(prompt?.accepted||[item.fa]).map(norm).filter(Boolean),correct=!!answer&&accepted.includes(answer);
   if(correct)return {correct:true,answer,response:String(response??""),errorTypes:[],errorPositions:[],errorDetails:[],target:item.fa,accepted:accepted.length};
@@ -46,6 +46,6 @@
   const errorTypes=answer?[...new Set(errorDetails.map(x=>x.type))]:["empty"];
   return {correct:false,answer,response:String(response??""),errorTypes,errorPositions:errorDetails.map(x=>x.position),errorDetails,target:item.fa,accepted:accepted.length};
  }
- function hint(item,attempt){if(attempt===0)return item.xe?"Context: "+item.xe:"Think of the meaning: "+(item.en||"");if(attempt===1)return "First letter: "+(graphemes(item.fa).find(c=>!separator(c))||"");return "The word has "+graphemes(item.fa).length+" grapheme units (including spaces)."}
+ function hint(item,attempt){if(attempt===0)return item.xf?"Context: "+item.xf:"Think of the meaning: "+(item.en||"");if(attempt===1)return "First letter: "+(graphemes(item.fa).find(c=>!separator(c))||"");return "The word has "+graphemes(item.fa).length+" grapheme units (including spaces)."}
  root.VocabImla=Object.freeze({id:"imla",title:"Imla · املاء",eligible,createPrompt,validate,hint,norm,graphemes,diff});
 })(typeof window!=="undefined"?window:globalThis);
