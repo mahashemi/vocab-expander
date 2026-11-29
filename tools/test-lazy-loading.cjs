@@ -484,7 +484,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
     try {
       await page.waitForSelector('.learning-school', { timeout: 30000 });
     const registeredModes = await page.evaluate(() => window.VocabLearningSchoolModeIds || []);
-    if (registeredModes.join(',') !== 'imla,skip-gram,meaning-recall') throw new Error('Learning School registry modes are incomplete: ' + registeredModes.join(','));
+    if (registeredModes.join(',') !== 'imla,imla-school,skip-gram,meaning-recall') throw new Error('Learning School registry modes are incomplete: ' + registeredModes.join(','));
     } catch (error) {
       const state = await page.evaluate(() => ({
         hash: location.hash,
@@ -496,7 +496,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
       }));
       throw new Error('Learning School did not mount: ' + JSON.stringify(state) + '; diagnostics: ' + learningDiagnostics.join(' | ') + '; ' + String(error));
     }
-    await waitFor(page, 'typeof window.VocabImla?.validate === "function" && typeof window.VocabSkipGram?.validate === "function" && typeof window.VocabReviewScheduler?.evaluate === "function" && typeof window.VocabMeaningRecall?.validate === "function" && typeof window.VocabLearningModeRegistry?.create === "function" && typeof window.VocabLearningProgressSummary?.build === "function" && typeof window.__getAllVocabRows === "function"', 'Learning School and independent Imla/Skip-gram modules load on demand');
+    await waitFor(page, 'typeof window.VocabImla?.validate === "function" && typeof window.VocabSkipGram?.validate === "function" && typeof window.VocabReviewScheduler?.evaluate === "function" && typeof window.VocabMeaningRecall?.validate === "function" && typeof window.VocabLearningModeRegistry?.create === "function" && typeof window.VocabLearningProgressSummary?.build === "function" && typeof window.VocabLearningConfidence?.evaluate === "function" && typeof window.VocabLearningExerciseRecommender?.recommend === "function" && typeof window.__getAllVocabRows === "function"', 'Learning School and independent Imla/Skip-gram modules load on demand');
     await page.waitForSelector('.learning-question #learningAnswer', { timeout: 30000 });
     const schoolFirstPaint = await page.evaluate(() => ({
       coreReady: performance.getEntriesByName('vocab-learning-school-core-ready')[0]?.startTime ?? null,
