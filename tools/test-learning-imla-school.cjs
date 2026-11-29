@@ -47,7 +47,7 @@ assert.equal(mode.getFilter(),"sound","sound-based spelling is the default learn
 assert.equal(mode.eligible({fa:"پدر",en:"father"}),false,"visual-only families are excluded from the default sound-first queue");
 mode.setFilter("visual");
 assert.equal(mode.eligible({fa:"پدر",en:"father"}),true,"learners can switch to visual-shape practice");
-assert.equal(mode.eligible({fa:"صبر",en:"patience"}),false,"visual-only mode excludes sound-only items");
+assert.equal(mode.eligible({fa:"قانون",en:"law"}),false,"visual-only mode excludes items with no visual-family letters");
 mode.setFilter("both");
 assert.equal(mode.eligible({fa:"صبر",en:"patience"}),true);
 assert.equal(mode.eligible({fa:"پدر",en:"father"}),true);
