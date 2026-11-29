@@ -27,7 +27,7 @@
  const uniqueRows=()=>{const seen=new Set();return rows().filter(row=>{const key=norm(row.fa);if(!usable(row)||seen.has(key))return false;seen.add(key);return true})};
  const shuffle=a=>{const out=a.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out};
  let serial=0;
- function eligible(item){return usable(item)&&matchingGroups(item.fa).length>0}
+ function eligible(item){return !!usable(item)&&matchingGroups(item.fa).length>0}
  function createPrompt(item){
   const group=familyFor(item.fa,serial)||groups[serial%groups.length];serial++;
   const all=uniqueRows(),target=norm(item.fa),meaning=String(item.en||item.sem?.enMeaning||"").trim();
