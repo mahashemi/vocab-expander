@@ -73,7 +73,7 @@
   const distractors=shuffle([...distractorSet]).slice(0,3);
   const types=["missing","reconstruct"];
   if(distractors.length)types.unshift("discriminate");
-  if(item.xe&&String(item.xe).includes(item.fa))types.push("sentence");
+  if(item.xf&&String(item.xf).includes(item.fa))types.push("sentence");
   const type=types[(serial-1)%types.length];
   const prompt={version:1,type,target,accepted:[item.fa,...(item.acceptedForms||[])],meaning,group:{id:group.id,kind:group.kind,label:group.label,note:group.note},example:String(item.xe||""),context:String(item.xf||""),position:-1,choices:[],tiles:[]};
   if(type==="discriminate"){
@@ -87,7 +87,7 @@
   }else if(type==="reconstruct"){
    prompt.tiles=shuffle(chars(target).map((ch,i)=>({id:i,ch})));
   }else{
-   prompt.sentence=String(item.xe).replace(item.fa,"＿");
+   prompt.sentence=String(item.xf).replace(item.fa,"＿");
   }
   return prompt;
  }
