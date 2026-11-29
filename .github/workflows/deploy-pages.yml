@@ -49,12 +49,14 @@ jobs:
           node --check website/learning/identity.js
           node --check website/learning/manifest.js
           node --check website/learning/imla.js
+          node --check website/learning/imla-school.js
           node --check website/learning/skip-gram.js
           node --check website/learning/review-scheduler.js
           node --check website/learning/meaning-recall.js
           node --check website/learning/learning-school.js
           node --check tools/test-learning-review.cjs
           node --check tools/test-learning-school-startup.cjs
+          node --check tools/test-learning-imla-school.cjs
           node --check tools/build-learning-school-index.cjs
           node --check website/term-loader.js
           node --check website/term-portal.js
@@ -63,6 +65,7 @@ jobs:
           node tools/test-learning-identity.cjs
           node tools/test-learning-manifest.cjs
           node tools/test-learning-modes.cjs
+          node tools/test-learning-imla-school.cjs
           node tools/test-learning-imla-diagnostics.cjs
           node tools/test-learning-review.cjs
           node tools/test-learning-meaning.cjs

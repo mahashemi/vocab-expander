@@ -307,6 +307,60 @@ main{max-width:1120px;padding:28px 24px 16px}.site-head{margin-bottom:26px}.bran
 .newestan-worksheet-field textarea{width:100%;min-height:72px;resize:vertical;padding:10px;border:1px solid var(--border,#ccc);border-radius:10px;background:var(--card,#fff);color:inherit;font:inherit;line-height:1.6}
 @media(max-width:640px){.newestan-worksheet{padding:12px}.newestan-worksheet-grid{grid-template-columns:1fr}}
 
+
+/* Shared Learning School: keep the important controls in reach while practising. */
+.learning-school{max-width:980px;margin-inline:auto}
+.learning-school .learning-question{padding:clamp(16px,3vw,28px);border:1px solid var(--bd);border-radius:20px;background:var(--card);box-shadow:0 12px 34px rgba(30,25,15,.07)}
+.learning-progress-line{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--mut);font-size:12px;font-weight:700;padding-bottom:12px;border-bottom:1px solid var(--bd)}
+.learning-school .learning-meaning{font-size:clamp(25px,4vw,36px);line-height:1.5;margin:20px 0}
+.learning-actionbar{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:20;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px;margin:18px -4px -4px;border:1px solid var(--bd);border-radius:16px;background:color-mix(in srgb,var(--card) 94%,transparent);box-shadow:0 6px 24px rgba(0,0,0,.12);backdrop-filter:blur(12px)}
+.learning-actionbar button{min-height:44px;padding:10px 16px;font-weight:750}
+.learning-actionbar #learningNext{margin-inline-start:auto}
+.imla-family{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;margin:12px 0;border-radius:12px;background:var(--soft);border:1px solid var(--bd)}
+.imla-family b{font-size:20px;direction:rtl}
+.imla-family span,.imla-instruction{font-size:13px;color:var(--mut)}
+.imla-instruction{margin:14px 0}
+.imla-choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;margin:14px 0}
+.imla-choice{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:92px;border:1px solid var(--bd);border-radius:14px;background:var(--soft);color:var(--fg);cursor:pointer}
+.imla-choice[aria-pressed="true"]{border:2px solid var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--card))}
+.imla-choice .fa{font-size:29px}.imla-choice small{color:var(--mut)}
+.imla-word{font-size:38px;text-align:center;letter-spacing:.12em;padding:16px;background:var(--soft);border-radius:14px;margin:12px 0}
+.imla-tiles{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+.imla-tile{min-width:48px;min-height:48px;font-size:24px;font-weight:800;touch-action:manipulation}
+.imla-short-answer{max-width:220px;margin-inline:auto}
+.imla-sentence{font-size:24px;line-height:2;text-align:center;padding:14px;background:var(--soft);border-radius:12px;margin:12px 0}
+@media(max-width:600px){
+ .learning-actionbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .learning-actionbar button{width:100%;padding:9px 8px}
+ .learning-actionbar #learningNext{margin:0}
+ .learning-progress-line{font-size:11px}
+}
+
+
+/* Flashcards: larger, calmer reading surface and controls that remain reachable. */
+.flashcard-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 14px;color:var(--mut)}
+.flashcard-heading>div{display:flex;flex-direction:column;gap:2px}
+.flashcard-heading b{color:var(--fg);font-size:14px}
+.flashcard-heading span{font-size:12px}
+.flashcard-progress{font-variant-numeric:tabular-nums;font-weight:800}
+.flashcard-card{min-height:clamp(260px,42vh,430px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:clamp(24px,5vw,52px);border:1px solid var(--bd);border-radius:24px;background:radial-gradient(circle at 50% 0%,color-mix(in srgb,var(--ac) 9%,var(--card)),var(--card) 66%);box-shadow:0 16px 42px rgba(30,25,15,.09);text-align:center}
+.flashcard-card .fa{font-size:clamp(38px,7vw,58px);line-height:1.7}
+.flashcard-card .tr{font-size:18px;color:var(--mut)}
+.flashcard-card>p{font-size:clamp(16px,2vw,20px);max-width:620px;line-height:1.8}
+.flashcard-side-label{font-size:10px;font-weight:900;letter-spacing:.15em;color:var(--ac)}
+.flashcard-prompt{color:var(--mut);font-size:14px!important}
+.flashcard-actionbar{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);z-index:30;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0;padding:10px;border:1px solid var(--bd);border-radius:16px;background:color-mix(in srgb,var(--card) 94%,transparent);box-shadow:0 6px 24px rgba(0,0,0,.13);backdrop-filter:blur(12px)}
+.flashcard-actionbar button{min-height:46px;padding:10px 16px;font-weight:750}
+.flashcard-actionbar #flipCard{min-width:190px}
+.flashcard-secondary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 2px}
+@media(max-width:600px){
+ .flashcard-card{min-height:270px;padding:24px 14px}
+ .flashcard-actionbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .flashcard-actionbar button{width:100%;min-width:0;padding:9px 6px}
+ .flashcard-actionbar #flipCard{grid-column:1/-1;grid-row:1;min-width:0}
+ .flashcard-secondary{font-size:12px}
+}
+
 </style></head>
 <body><main>
 <div class="bismillah-wrap"><img src="bismillah_text_green.png" alt="بسم الله الرحمن الرحیم" class="bismillah-image"><div class="bismillah-rule"><span>✦</span></div></div>
