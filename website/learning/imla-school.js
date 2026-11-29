@@ -22,7 +22,7 @@
  const contains=(word,group)=>chars(word).some(c=>group.letters.includes(c));
  const familyFor=word=>groups.find(g=>contains(word,g))||null;
  const rows=()=>Array.isArray(root.LEARNING_SCHOOL_DATA?.rows)?root.LEARNING_SCHOOL_DATA.rows:[];
- const usable=row=>row&&typeof row.fa==="string"&&norm(row.fa).length>=2&&String(row.en||row.sem?.enMeaning||"").trim();
+ const usable=row=>row&&typeof row.fa==="string"&&norm(row.fa).length>=2&&!/\\s/.test(norm(row.fa))&&String(row.en||row.sem?.enMeaning||"").trim();
  const uniqueRows=()=>{const seen=new Set();return rows().filter(row=>{const key=norm(row.fa);if(!usable(row)||seen.has(key))return false;seen.add(key);return true})};
  const shuffle=a=>{const out=a.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out};
  let serial=0;
