@@ -31,15 +31,27 @@
  function createPrompt(item){
   const group=familyFor(item.fa,serial)||groups[serial%groups.length];serial++;
   const all=uniqueRows(),target=norm(item.fa),meaning=String(item.en||item.sem?.enMeaning||"").trim();
-  const candidates=all.filter(row=>norm(row.fa)!==target&&contains(row.fa,group)&&String(row.en||row.sem?.enMeaning||"").trim()&&norm(row.en||row.sem?.enMeaning)!==norm(meaning));
+  const known=new Set(all.map(row=>norm(row.fa)));
+  for(const accepted of item.acceptedForms||[])known.add(norm(accepted));
+  const units=chars(target),distractorSet=new Set();
+  units.forEach((letter,position)=>{
+   if(!group.letters.includes(letter))return;
+   for(const alternative of group.letters){
+    if(alternative===letter)continue;
+    const variant=units.slice();variant[position]=alternative;
+    const candidate=variant.join("");
+    if(candidate!==target&&!known.has(norm(candidate)))distractorSet.add(candidate);
+   }
+  });
+  const distractors=shuffle([...distractorSet]).slice(0,3);
   const types=["missing","reconstruct"];
-  if(candidates.length)types.unshift("discriminate");
+  if(distractors.length)types.unshift("discriminate");
   if(item.xe&&String(item.xe).includes(item.fa))types.push("sentence");
   const type=types[(serial-1)%types.length];
   const prompt={version:1,type,target,accepted:[item.fa,...(item.acceptedForms||[])],meaning,group:{id:group.id,kind:group.kind,label:group.label,note:group.note},example:String(item.xe||""),context:String(item.xf||""),position:-1,choices:[],tiles:[]};
   if(type==="discriminate"){
    const distractors=shuffle(candidates).slice(0,3);
-   prompt.choices=shuffle([{fa:item.fa,en:meaning,correct:true},...distractors.map(row=>({fa:row.fa,en:String(row.en||row.sem?.enMeaning||""),correct:false}))]);
+   prompt.choices=shuffle([{fa:item.fa,en:meaning,correct:true},...distractors.map(fa=>({fa,en:"Practice spelling variant",correct:false}))]);
   }else if(type==="missing"){
    const units=chars(target),positions=units.map((ch,i)=>group.letters.includes(ch)?i:-1).filter(i=>i>=0);
    prompt.position=positions.length?positions[Math.floor(Math.random()*positions.length)]:Math.max(0,units.findIndex(ch=>!/[\s‌]/.test(ch)));
