@@ -20,18 +20,20 @@
  const letters=[...new Set(groups.flatMap(g=>g.letters))];
  const chars=s=>Array.from(norm(s));
  const contains=(word,group)=>chars(word).some(c=>group.letters.includes(c));
- const familyFor=word=>groups.find(g=>contains(word,g))||null;
+ const matchingGroups=word=>groups.filter(g=>contains(word,g));
+ const familyFor=(word,offset=0)=>{const matches=matchingGroups(word);return matches.length?matches[Math.abs(offset)%matches.length]:null};
  const rows=()=>Array.isArray(root.LEARNING_SCHOOL_DATA?.rows)?root.LEARNING_SCHOOL_DATA.rows:[];
  const usable=row=>row&&typeof row.fa==="string"&&norm(row.fa).length>=2&&!/\\s/.test(norm(row.fa))&&String(row.en||row.sem?.enMeaning||"").trim();
  const uniqueRows=()=>{const seen=new Set();return rows().filter(row=>{const key=norm(row.fa);if(!usable(row)||seen.has(key))return false;seen.add(key);return true})};
  const shuffle=a=>{const out=a.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out};
  let serial=0;
- function eligible(item){return usable(item)&&!!familyFor(item.fa)}
+ function eligible(item){return usable(item)&&matchingGroups(item.fa).length>0}
  function createPrompt(item){
-  const group=familyFor(item.fa)||groups[serial%groups.length];serial++;
+  const group=familyFor(item.fa,serial)||groups[serial%groups.length];serial++;
   const all=uniqueRows(),target=norm(item.fa),meaning=String(item.en||item.sem?.enMeaning||"").trim();
-  const candidates=all.filter(row=>norm(row.fa)!==target&&familyFor(row.fa)?.id===group.id&&String(row.en||row.sem?.enMeaning||"").trim()&&norm(row.en||row.sem?.enMeaning)!==norm(meaning));
-  const types=["discriminate","missing","reconstruct"];
+  const candidates=all.filter(row=>norm(row.fa)!==target&&contains(row.fa,group)&&String(row.en||row.sem?.enMeaning||"").trim()&&norm(row.en||row.sem?.enMeaning)!==norm(meaning));
+  const types=["missing","reconstruct"];
+  if(candidates.length)types.unshift("discriminate");
   if(item.xe&&String(item.xe).includes(item.fa))types.push("sentence");
   const type=types[(serial-1)%types.length];
   const prompt={version:1,type,target,accepted:[item.fa,...(item.acceptedForms||[])],meaning,group:{id:group.id,kind:group.kind,label:group.label,note:group.note},example:String(item.xe||""),context:String(item.xf||""),position:-1,choices:[],tiles:[]};
