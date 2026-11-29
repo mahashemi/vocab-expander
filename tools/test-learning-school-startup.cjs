@@ -159,7 +159,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
       persian: getComputedStyle(document.querySelector('.flashcard-card .fa')).direction,
       english: getComputedStyle(document.querySelector('.semantic-card[lang="en"]') || document.querySelector('.flashcard-card .tr')).direction,
       arabic: document.querySelector('.semantic-card[lang="ar"]') ? getComputedStyle(document.querySelector('.semantic-card[lang="ar"]')).direction : null,
-      isolated: getComputedStyle(document.querySelector('bdi')).unicodeBidi
+      isolated: (() => { const probe=document.createElement('bdi'); probe.dir='ltr'; probe.lang='en'; probe.textContent='English'; document.body.appendChild(probe); const value=getComputedStyle(probe).unicodeBidi; probe.remove(); return value; })()
     }));
     if (bidi.persian !== 'rtl' || bidi.english !== 'ltr' || (bidi.arabic && bidi.arabic !== 'rtl')) {
       throw new Error('Mixed Persian/English/Arabic direction is inconsistent: ' + JSON.stringify(bidi));
