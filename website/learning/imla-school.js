@@ -50,7 +50,6 @@
   const type=types[(serial-1)%types.length];
   const prompt={version:1,type,target,accepted:[item.fa,...(item.acceptedForms||[])],meaning,group:{id:group.id,kind:group.kind,label:group.label,note:group.note},example:String(item.xe||""),context:String(item.xf||""),position:-1,choices:[],tiles:[]};
   if(type==="discriminate"){
-   const distractors=shuffle(candidates).slice(0,3);
    prompt.choices=shuffle([{fa:item.fa,en:meaning,correct:true},...distractors.map(fa=>({fa,en:"Practice spelling variant",correct:false}))]);
   }else if(type==="missing"){
    const units=chars(target),positions=units.map((ch,i)=>group.letters.includes(ch)?i:-1).filter(i=>i>=0);
