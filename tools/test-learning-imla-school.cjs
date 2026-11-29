@@ -67,17 +67,18 @@ for(let i=0;i<60;i++){
  if(p.type==="reconstruct")reconstruction=p;
  if(p.type==="sentence")sentence=p;
 }
-assert.ok(seen.has("same-sound")||seen.has("visual"),"shared sound/visual families are selected");
+assert.ok(seen.has("same-sound")||seen.has("near-sound"),"default spelling practice selects sound-based families before visual families");
 assert.ok(discrimination&&discrimination.choices.length>=2,"discrimination provides at least two grounded vocabulary options");
 assert.equal(discrimination.choices.filter(x=>x.correct).length,1,"discrimination has exactly one defensible answer");
 assert.ok(missing&&missing.pattern.includes("＿")&&missing.tiles.includes(missing.missing),"missing-letter challenge includes the correct tile");
 assert.ok(reconstruction&&reconstruction.tiles.length>1,"full-word reconstruction supplies letter tiles");
-const phrase={fa:"از طرف",en:"on behalf of",xe:"نامه از طرف او رسید."};
+const phrase={fa:"از طرف",en:"on behalf of",xf:"نامه از طرف او رسید."};
 let phraseReconstruction=null;
 for(let i=0;i<30&&!phraseReconstruction;i++){const p=mode.createPrompt(phrase);if(p.type==="reconstruct")phraseReconstruction=p}
 assert.ok(phraseReconstruction&&phraseReconstruction.tiles.some(tile=>tile.ch===" "),"phrase reconstruction preserves word boundaries");
 assert.equal(mode.validate(phrase,"از طرف",phraseReconstruction).correct,true);
 assert.ok(sentence&&sentence.sentence.includes("＿"),"sentence completion only uses a source example containing the target");
+assert.equal(sentence?.example,item.xf,"spelling sentence context uses the Persian source example, not its English translation");
 assert.equal(mode.validate(item,item.fa,discrimination).correct,true);
 assert.equal(mode.validate(item,missing.missing,missing).correct,true);
 assert.equal(mode.validate(item,item.fa,reconstruction).correct,true);
