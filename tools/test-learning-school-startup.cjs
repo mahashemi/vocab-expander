@@ -106,6 +106,23 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if (spellingUx.position !== 'sticky' || !spellingUx.controls || !spellingUx.family) {
       throw new Error('Shared spelling practice controls are not accessible/sticky: ' + JSON.stringify(spellingUx));
     }
+    const buttonPolish = await page.evaluate(() => {
+      const check = document.querySelector('#learningCheck');
+      const style = getComputedStyle(check);
+      const icon = getComputedStyle(check, '::before');
+      const probe = document.createElement('button');
+      probe.type = 'button';
+      probe.textContent = 'Feedback probe';
+      document.body.appendChild(probe);
+      probe.click();
+      const clicked = probe.classList.contains('is-clicked');
+      probe.remove();
+      return { radius: style.borderRadius, display: style.display, icon: icon.content, clicked };
+    });
+    if (buttonPolish.radius !== '999px' || buttonPolish.display !== 'inline-flex' || !buttonPolish.icon.includes('✓') || !buttonPolish.clicked) {
+      throw new Error('Round icon controls or click confirmation are missing: ' + JSON.stringify(buttonPolish));
+    }
+    console.log('PASS: round icon controls, tactile click animation and global click confirmation are active');
     await page.locator('#learningCheck').click();
     await page.waitForSelector('#learningFeedback .learning-feedback', { timeout: 10000 });
     await page.locator('#learningNext').click();
