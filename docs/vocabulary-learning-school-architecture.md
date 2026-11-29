@@ -216,6 +216,12 @@ The estimate considers the five most recent attempts, independent correct retrie
 
 The module returns its evidence and reasons so the interface can explain why a word needs more practice. Raw accuracy remains a separate statistic and must never be relabelled as mastery. The first phase is intentionally isolated; integrating these labels into learner-facing summaries follows after tests and UX review.
 
+## Adaptive next-exercise recommendation (phase 1)
+
+The deterministic `exercise-recommender.js` uses an item's cross-mode attempt history and an explicit list of modes that pass their eligibility checks. It prioritizes diagnosed spelling/letter errors with Spelling School, weak English/Arabic meaning retrieval with the corresponding reviewed-meaning mode, and weak Skip-gram reconstruction performance with Skip-gram. When evidence is insufficient, it recommends a source-grounded starting activity; when there is enough evidence, it targets the weakest practised eligible mode.
+
+Every recommendation includes a plain-language reason and evidence. The UI offers an explicit **Try** action and never switches modes automatically or interrupts an answer. Manual mode selection and spelling-family filters remain available. A mode is never recommended if its item-level eligibility check fails.
+
 ## 10. Non-negotiable safeguards
 
 - OCR originals are read-only.
