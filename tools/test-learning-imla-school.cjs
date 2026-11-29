@@ -32,7 +32,8 @@ global.window={LEARNING_SCHOOL_DATA:{rows:[
  {fa:"علم",en:"knowledge",bk:2,ch:10,id:"2|10|علم"},
  {fa:"کار",en:"work",bk:1,ch:16,id:"1|16|کار"},
  {fa:"گلاب",en:"rosewater",bk:2,ch:11,id:"2|11|گلاب"},
- {fa:"خانه",en:"house",acceptedForms:["خانۀ"],bk:1,ch:17,id:"1|17|خانه"}
+ {fa:"خانه",en:"house",acceptedForms:["خانۀ"],bk:1,ch:17,id:"1|17|خانه"},
+ {fa:"از طرف",en:"on behalf of",xe:"نامه از طرف او رسید.",bk:3,ch:4,id:"3|4|از طرف"}
 ]}};
 require("../website/learning/imla-school.js");
 const mode=window.VocabImlaSchool;
@@ -40,7 +41,7 @@ assert.equal(mode.groups.filter(g=>g.kind==="same-sound").length,4);
 assert.ok(mode.groups.some(g=>g.id==="q-gh"&&g.kind==="near-sound"));
 assert.ok(mode.groups.some(g=>g.id==="sin-shin"&&g.kind==="visual"));
 assert.equal(mode.eligible({fa:"صبر",en:"patience"}),true);
-assert.equal(mode.eligible({fa:"در نتیجه",en:"as a result"}),false,"multi-word phrases stay out of single-word reconstruction");
+assert.equal(mode.eligible({fa:"در نتیجه",en:"as a result"}),true,"source-attested phrases are eligible for shared spelling practice");
 assert.equal(mode.eligible({fa:"کتاب"}),false,"items without a reliable meaning are excluded");
 const item={fa:"صبر",en:"patience",acceptedForms:["صبّر"],xe:"او با صبر منتظر ماند."};
 assert.equal(mode.validate(item,"صبّر",{accepted:[item.fa,...item.acceptedForms],type:"reconstruct"}).correct,true,"legitimate accepted spelling variants are accepted");
@@ -60,6 +61,11 @@ assert.ok(discrimination&&discrimination.choices.length>=2,"discrimination provi
 assert.equal(discrimination.choices.filter(x=>x.correct).length,1,"discrimination has exactly one defensible answer");
 assert.ok(missing&&missing.pattern.includes("＿")&&missing.tiles.includes(missing.missing),"missing-letter challenge includes the correct tile");
 assert.ok(reconstruction&&reconstruction.tiles.length>1,"full-word reconstruction supplies letter tiles");
+const phrase={fa:"از طرف",en:"on behalf of",xe:"نامه از طرف او رسید."};
+let phraseReconstruction=null;
+for(let i=0;i<30&&!phraseReconstruction;i++){const p=mode.createPrompt(phrase);if(p.type==="reconstruct")phraseReconstruction=p}
+assert.ok(phraseReconstruction&&phraseReconstruction.tiles.some(tile=>tile.ch===" "),"phrase reconstruction preserves word boundaries");
+assert.equal(mode.validate(phrase,"از طرف",phraseReconstruction).correct,true);
 assert.ok(sentence&&sentence.sentence.includes("＿"),"sentence completion only uses a source example containing the target");
 assert.equal(mode.validate(item,item.fa,discrimination).correct,true);
 assert.equal(mode.validate(item,missing.missing,missing).correct,true);
