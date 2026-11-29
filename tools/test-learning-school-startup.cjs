@@ -149,6 +149,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
     console.log('PASS: round icon controls, tactile click animation and global click confirmation are active');
     const readinessBefore=await page.locator('#learningReadiness').getAttribute('data-status');
     if(readinessBefore!=='new') throw new Error('A never-practised item should begin as not assessed: '+readinessBefore);
+    const suggestedMode=await page.locator('#learningTryRecommended').getAttribute('data-mode');
+    if(!['imla','imla-school','skip-gram','meaning-recall-en','meaning-recall-ar'].includes(suggestedMode)) throw new Error('No eligible suggested exercise was rendered: '+suggestedMode);
     await page.locator('#learningCheck').click();
     await page.waitForSelector('#learningFeedback .learning-feedback', { timeout: 10000 });
     const readinessAfter=await page.locator('#learningReadiness').getAttribute('data-status');
