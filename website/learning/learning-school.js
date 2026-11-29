@@ -74,6 +74,14 @@
   const itemId=canonicalItemId(item.id,null,item);
   return window.VocabLearningConfidence.evaluate(history().filter(event=>String(event.itemId)===String(itemId)));
  }
+ function recommendationFor(item){
+  const itemId=canonicalItemId(item.id,null,item),eligible=[];
+  for(const id of ["imla","imla-school","skip-gram"]){const candidate=modeRegistry.get(id);if(candidate?.eligible(item,{}))eligible.push(id)}
+  if(modes["meaning-recall"].eligible(item,{language:"en"}))eligible.push("meaning-recall-en");
+  if(modes["meaning-recall"].eligible(item,{language:"ar"}))eligible.push("meaning-recall-ar");
+  return window.VocabLearningExerciseRecommender.recommend(item,history().filter(event=>String(event.itemId)===String(itemId)),eligible);
+ }
+ const recommendationLabels={"imla":"Imla","imla-school":"Spelling School","skip-gram":"Skip-gram","meaning-recall-en":"English Meaning Recall","meaning-recall-ar":"Arabic Meaning Recall"};
  const readinessLabels={"new":"Not assessed","revisit":"Needs review","building":"Building","developing":"Developing","provisionally-secure":"Provisionally secure"};
  function updateReadiness(item){
   const element=$("#learningReadiness");if(!element)return;
@@ -160,7 +168,7 @@
   const root=$("#learningExercise");if(!root)return;
   if(showMistakes){renderNotebook();return}
   if(!current){root.innerHTML='<div class="panel"><h3>No eligible items in this selection</h3><p>Try another term, mode or queue. Items without a reliable meaning or usable spelling are intentionally excluded.</p></div>';return}
-  const meaningMode=mode==="meaning-recall",meaning=meaningMode?current.fa:(current.en||current.sem?.enMeaning||""),shown=mode==="skip-gram"?modes[mode].mask(prompt):"",review=reviewFor(current),confidence=confidenceFor(current);
+  const meaningMode=mode==="meaning-recall",meaning=meaningMode?current.fa:(current.en||current.sem?.enMeaning||""),shown=mode==="skip-gram"?modes[mode].mask(prompt):"",review=reviewFor(current),confidence=confidenceFor(current),recommendation=recommendationFor(current);
   const state=review.isNew?"New item":review.due?"Due for review":review.weak?"Needs review":"In practice";
   const instruction=meaningMode?(meaningLanguage==="en"?"Write the English meaning":"اكتب المعنى بالعربية"):(mode==="imla-school"?"Persian spelling · sound, shape and meaning":"Recall the Persian spelling");
   const context=current.xf||"";
@@ -173,7 +181,7 @@
   else if(spelling?.type==="reconstruct")challenge='<p class="imla-instruction">Reconstruct the complete word. Tap the letters or type the word.</p><div class="imla-tiles" role="group" aria-label="Word letters">'+spelling.tiles.map(tile=>'<button type="button" draggable="true" class="imla-tile" aria-label="'+(tile.ch===" "?"Space":esc(tile.ch))+'" data-imla-tile="'+esc(tile.ch)+'">'+(tile.ch===" "?"␣":esc(tile.ch))+'</button>').join("")+'</div><label for="learningAnswer">Complete word</label><input id="learningAnswer" class="learning-answer" dir="rtl" lang="fa" autocomplete="off" placeholder="واژه را کامل کنید" '+(checked?"disabled":"")+'>';
   else if(spelling?.type==="sentence")challenge='<p class="imla-instruction">Complete this source-attested example sentence with the vocabulary word.</p><div class="imla-sentence" dir="rtl" lang="fa">'+esc(spelling.sentence)+'</div><label for="learningAnswer">Missing word</label><input id="learningAnswer" class="learning-answer" dir="rtl" lang="fa" autocomplete="off" placeholder="واژه را بنویسید" '+(checked?"disabled":"")+'>';
   else challenge='<label for="learningAnswer">'+(meaningMode?(meaningLanguage==="en"?"English meaning":"المعنى بالعربية"):"Your Persian answer / پاسخ شما")+'</label><input id="learningAnswer" class="learning-answer" dir="'+direction+'" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+placeholder+'" '+(checked?"disabled":"")+'>';
-  root.innerHTML='<div class="panel learning-question"><div class="learning-progress-line"><span>Question '+(index+1)+' of '+queue.length+'</span><span>Term 0'+current.bk+' · Chapter '+esc(current.ch)+'</span><span>'+esc(state)+'</span></div><div id="learningReadiness" class="learning-readiness" role="status" data-status="'+esc(confidence.status)+'" aria-label="Recall confidence: '+esc(readinessLabels[confidence.status]||"Building")+', '+confidence.confidence+' percent. '+esc(confidence.reasons.join(" "))+'" title="'+esc(confidence.reasons.join(" "))+'"><span>Recall confidence</span><strong data-readiness-label>'+esc(readinessLabels[confidence.status]||"Building")+'</strong><span data-readiness-score>'+confidence.confidence+'%</span></div><h3 class="learning-meaning" '+(meaningMode?'dir="rtl" lang="fa"':"")+'>'+esc(meaning)+'</h3>'+(context?'<p class="mut" dir="rtl" lang="fa"><b>بافت:</b> '+esc(context)+'</p>':"")+(mode==="skip-gram"?'<div class="fa learning-mask" dir="rtl" lang="fa">'+esc(shown)+'</div>':"")+(spelling?'<div class="imla-family"><b>'+esc(spelling.group.label)+'</b><span>'+esc(spelling.group.kind==="same-sound"?"Same sound · choose by meaning and spelling":spelling.group.kind==="near-sound"?"Near-sound contrast · dialect may vary":"Visual letter-family · watch the dots and shape")+'</span></div>':"")+challenge+'<div class="learning-actionbar"><button class="pri" id="learningCheck" '+(checked?"disabled":"")+'>Check answer</button><button id="learningHint" '+(checked?"disabled":"")+'>Hint · '+hints+'</button><button id="learningNext" '+(!checked?"disabled":"")+'>Next →</button><button type="button" id="learningVocabCard">Vocabulary card</button></div><div id="learningFeedback" aria-live="polite"></div></div>';
+  root.innerHTML='<div class="panel learning-question"><div class="learning-progress-line"><span>Question '+(index+1)+' of '+queue.length+'</span><span>Term 0'+current.bk+' · Chapter '+esc(current.ch)+'</span><span>'+esc(state)+'</span></div><div id="learningReadiness" class="learning-readiness" role="status" data-status="'+esc(confidence.status)+'" aria-label="Recall confidence: '+esc(readinessLabels[confidence.status]||"Building")+', '+confidence.confidence+' percent. '+esc(confidence.reasons.join(" "))+'" title="'+esc(confidence.reasons.join(" "))+'"><span>Recall confidence</span><strong data-readiness-label>'+esc(readinessLabels[confidence.status]||"Building")+'</strong><span data-readiness-score>'+confidence.confidence+'%</span></div><div class="learning-recommendation" role="group" aria-label="Suggested next exercise"><div><b>Suggested next practice</b><p>${esc(recommendation?.reason||"Keep practising this item.")}</p></div>${recommendation?'<button type="button" id="learningTryRecommended" data-mode="'+esc(recommendation.modeId)+'">Try '+esc(recommendationLabels[recommendation.modeId]||recommendation.modeId)+'</button>':""}</div><h3 class="learning-meaning" '+(meaningMode?'dir="rtl" lang="fa"':"")+'>'+esc(meaning)+'</h3>'+(context?'<p class="mut" dir="rtl" lang="fa"><b>بافت:</b> '+esc(context)+'</p>':"")+(mode==="skip-gram"?'<div class="fa learning-mask" dir="rtl" lang="fa">'+esc(shown)+'</div>':"")+(spelling?'<div class="imla-family"><b>'+esc(spelling.group.label)+'</b><span>'+esc(spelling.group.kind==="same-sound"?"Same sound · choose by meaning and spelling":spelling.group.kind==="near-sound"?"Near-sound contrast · dialect may vary":"Visual letter-family · watch the dots and shape")+'</span></div>':"")+challenge+'<div class="learning-actionbar"><button class="pri" id="learningCheck" '+(checked?"disabled":"")+'>Check answer</button><button id="learningHint" '+(checked?"disabled":"")+'>Hint · '+hints+'</button><button id="learningNext" '+(!checked?"disabled":"")+'>Next →</button><button type="button" id="learningVocabCard">Vocabulary card</button></div><div id="learningFeedback" aria-live="polite"></div></div>';
   const answer=$("#learningAnswer");if(answer){answer.focus();answer.addEventListener("keydown",e=>{if(e.key==="Enter"&&!checked)check()});}
   root.querySelectorAll("[data-imla-choice]").forEach(button=>button.onclick=()=>{if(checked)return;$("#learningAnswer").value=button.dataset.imlaChoice;root.querySelectorAll("[data-imla-choice]").forEach(other=>other.setAttribute("aria-pressed",String(other===button)))});
   root.querySelectorAll("[data-imla-tile]").forEach(button=>{
@@ -182,6 +190,15 @@
   });
   if(answer&&spelling){answer.addEventListener("dragover",event=>event.preventDefault());answer.addEventListener("drop",event=>{event.preventDefault();if(!checked){const value=event.dataTransfer.getData("text/plain");answer.value=spelling.type==="missing"?value:answer.value+value;answer.focus()}})}
   $("#learningCheck").onclick=check;$("#learningNext").onclick=next;$("#learningHint").onclick=hint;
+  const recommendedButton=$("#learningTryRecommended");
+  if(recommendedButton)recommendedButton.onclick=async()=>{
+   const nextMode=recommendedButton.dataset.mode;
+   try{
+    if(nextMode.startsWith("meaning-recall-")&&!window.LEARNING_SCHOOL_SEMANTICS_READY)await window.ensureLearningSemantics();
+    if(nextMode.startsWith("meaning-recall-")){mode="meaning-recall";meaningLanguage=nextMode.slice("meaning-recall-".length)}else mode=nextMode;
+    focusedLegacyId=current.id;queueFilter="all";showMistakes=false;makeQueue();render();
+   }catch(error){const feedback=$("#learningFeedback");if(feedback)feedback.innerHTML='<div class="learning-feedback incorrect" role="alert">The suggested exercise could not be opened. Please try again.</div>'}
+  };
   $("#learningVocabCard").onclick=async()=>{
    const button=$("#learningVocabCard");
    try{
