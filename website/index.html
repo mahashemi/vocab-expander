@@ -416,6 +416,36 @@ button.is-clicked{animation:button-confirm .34s ease-out}
  button.is-clicked{animation:none!important}
 }
 
+
+/* Consistent bidirectional text handling across every term and learning surface. */
+:where([lang="fa"],[lang="ar"],[dir="rtl"],.fa,.fa-block,.khulasa-lines,.chapter-summary,.khulasa-assignment){
+ direction:rtl;
+ unicode-bidi:plaintext;
+ text-align:start;
+}
+:where([lang="en"],[dir="ltr"],.tr,.bidi-ltr){
+ direction:ltr;
+ unicode-bidi:isolate;
+ text-align:start;
+}
+bdi{unicode-bidi:isolate}
+/* Text blocks without an explicit language follow their first strong character. */
+:where(p,li,td,th,h1,h2,h3,h4,h5,h6,label,summary,figcaption):not([dir]):not([lang]){
+ unicode-bidi:plaintext;
+}
+.flashcard-card .fa{text-align:center}
+:where([lang="fa"],[lang="ar"],[dir="rtl"]) :where([lang="en"],[dir="ltr"],.bidi-ltr){
+ direction:ltr;
+ unicode-bidi:isolate;
+}
+.imla-filter-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--bd);border-radius:13px;background:var(--soft)}
+.imla-filter-controls button{border:1px solid var(--bd);border-radius:999px;padding:9px 15px;min-height:42px;background:var(--card);font-weight:750}
+.imla-filter-controls button.pri{background:var(--ac);border-color:var(--ac);color:var(--acf)}
+.imla-filter-controls button[aria-pressed="true"]{box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 18%,transparent)}
+.imla-filter-controls .imla-filter-label{font-size:13px;font-weight:800}
+.imla-filter-controls small{flex-basis:100%;font-size:12px}
+@media(max-width:600px){.imla-filter-controls{align-items:stretch}.imla-filter-controls button{flex:1 1 auto}.imla-filter-controls small{line-height:1.5}}
+
 </style></head>
 <body><main>
 <div class="bismillah-wrap"><img src="bismillah_text_green.png" alt="بسم الله الرحمن الرحیم" class="bismillah-image"><div class="bismillah-rule"><span>✦</span></div></div>

@@ -2,8 +2,8 @@
 "use strict";
 const assert=require("node:assert/strict");
 global.window={LEARNING_SCHOOL_DATA:{rows:[
- {fa:"صبر",en:"patience",xe:"او با صبر منتظر ماند.",bk:1,ch:1,id:"1|1|صبر"},
- {fa:"سیر",en:"garlic",xe:"سیر را خرد کرد.",bk:1,ch:2,id:"1|2|سیر"},
+ {fa:"صبر",en:"patience",xf:"او با صبر منتظر ماند.",bk:1,ch:1,id:"1|1|صبر"},
+ {fa:"سیر",en:"garlic",xf:"سیر را خرد کرد.",bk:1,ch:2,id:"1|2|سیر"},
  {fa:"ثواب",en:"spiritual reward",bk:2,ch:1,id:"2|1|ثواب"},
  {fa:"ذکر",en:"remembrance",bk:2,ch:2,id:"2|2|ذکر"},
  {fa:"ضرب",en:" ضرب / ضربه",bk:2,ch:3,id:"2|3|ضرب"},
@@ -33,7 +33,7 @@ global.window={LEARNING_SCHOOL_DATA:{rows:[
  {fa:"کار",en:"work",bk:1,ch:16,id:"1|16|کار"},
  {fa:"گلاب",en:"rosewater",bk:2,ch:11,id:"2|11|گلاب"},
  {fa:"خانه",en:"house",acceptedForms:["خانۀ"],bk:1,ch:17,id:"1|17|خانه"},
- {fa:"از طرف",en:"on behalf of",xe:"نامه از طرف او رسید.",bk:3,ch:4,id:"3|4|از طرف"}
+ {fa:"از طرف",en:"on behalf of",xf:"نامه از طرف او رسید.",bk:3,ch:4,id:"3|4|از طرف"}
 ]}};
 require("../website/learning/imla-school.js");
 const mode=window.VocabImlaSchool;
@@ -43,7 +43,17 @@ assert.ok(mode.groups.some(g=>g.id==="sin-shin"&&g.kind==="visual"));
 assert.equal(mode.eligible({fa:"صبر",en:"patience"}),true);
 assert.equal(mode.eligible({fa:"در نتیجه",en:"as a result"}),true,"source-attested phrases are eligible for shared spelling practice");
 assert.equal(mode.eligible({fa:"کتاب"}),false,"items without a reliable meaning are excluded");
-const item={fa:"صبر",en:"patience",acceptedForms:["صبّر"],xe:"او با صبر منتظر ماند."};
+assert.equal(mode.getFilter(),"sound","sound-based spelling is the default learning priority");
+assert.equal(mode.eligible({fa:"پدر",en:"father"}),false,"visual-only families are excluded from the default sound-first queue");
+mode.setFilter("visual");
+assert.equal(mode.eligible({fa:"پدر",en:"father"}),true,"learners can switch to visual-shape practice");
+assert.equal(mode.eligible({fa:"قانون",en:"law"}),false,"visual-only mode excludes items with no visual-family letters");
+mode.setFilter("both");
+assert.equal(mode.eligible({fa:"صبر",en:"patience"}),true);
+assert.equal(mode.eligible({fa:"پدر",en:"father"}),true);
+assert.ok(mode.priority({fa:"صبر"})<mode.priority({fa:"پدر"}),"both mode ranks sound families before visual-only families");
+mode.setFilter("sound");
+const item={fa:"صبر",en:"patience",acceptedForms:["صبّر"],xf:"او با صبر منتظر ماند."};
 const house={fa:"خانه",en:"house",acceptedForms:["خانۀ"]};
 assert.equal(mode.validate(house,"خانۀ",{accepted:[house.fa,...house.acceptedForms],type:"reconstruct"}).correct,true,"explicitly recorded legitimate spelling variants are accepted");
 assert.equal(mode.validate(item,"سبر",{accepted:[item.fa],type:"reconstruct"}).correct,false);
@@ -57,17 +67,18 @@ for(let i=0;i<60;i++){
  if(p.type==="reconstruct")reconstruction=p;
  if(p.type==="sentence")sentence=p;
 }
-assert.ok(seen.has("same-sound")||seen.has("visual"),"shared sound/visual families are selected");
+assert.ok(seen.has("same-sound")||seen.has("near-sound"),"default spelling practice selects sound-based families before visual families");
 assert.ok(discrimination&&discrimination.choices.length>=2,"discrimination provides at least two grounded vocabulary options");
 assert.equal(discrimination.choices.filter(x=>x.correct).length,1,"discrimination has exactly one defensible answer");
 assert.ok(missing&&missing.pattern.includes("＿")&&missing.tiles.includes(missing.missing),"missing-letter challenge includes the correct tile");
 assert.ok(reconstruction&&reconstruction.tiles.length>1,"full-word reconstruction supplies letter tiles");
-const phrase={fa:"از طرف",en:"on behalf of",xe:"نامه از طرف او رسید."};
+const phrase={fa:"از طرف",en:"on behalf of",xf:"نامه از طرف او رسید."};
 let phraseReconstruction=null;
 for(let i=0;i<30&&!phraseReconstruction;i++){const p=mode.createPrompt(phrase);if(p.type==="reconstruct")phraseReconstruction=p}
 assert.ok(phraseReconstruction&&phraseReconstruction.tiles.some(tile=>tile.ch===" "),"phrase reconstruction preserves word boundaries");
 assert.equal(mode.validate(phrase,"از طرف",phraseReconstruction).correct,true);
 assert.ok(sentence&&sentence.sentence.includes("＿"),"sentence completion only uses a source example containing the target");
+assert.equal(sentence?.example,item.xf,"spelling sentence context uses the Persian source example, not its English translation");
 assert.equal(mode.validate(item,item.fa,discrimination).correct,true);
 assert.equal(mode.validate(item,missing.missing,missing).correct,true);
 assert.equal(mode.validate(item,item.fa,reconstruction).correct,true);

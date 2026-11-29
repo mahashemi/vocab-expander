@@ -26,10 +26,37 @@
  const usable=row=>row&&typeof row.fa==="string"&&norm(row.fa).length>=2&&String(row.en||row.sem?.enMeaning||"").trim();
  const uniqueRows=()=>{const seen=new Set();return rows().filter(row=>{const key=norm(row.fa);if(!usable(row)||seen.has(key))return false;seen.add(key);return true})};
  const shuffle=a=>{const out=a.slice();for(let i=out.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[out[i],out[j]]=[out[j],out[i]]}return out};
- let serial=0;
- function eligible(item){return !!usable(item)&&matchingGroups(item.fa).length>0}
+ let serial=0,categoryFilter="sound";
+ function groupsForFilter(word,filter=categoryFilter){
+  const matches=matchingGroups(word);
+  if(filter==="sound")return matches.filter(group=>group.kind==="same-sound"||group.kind==="near-sound");
+  if(filter==="visual")return matches.filter(group=>group.kind==="visual");
+  return matches.sort((a,b)=>{
+   const rank=g=>g.kind==="same-sound"?0:g.kind==="near-sound"?1:2;
+   return rank(a)-rank(b);
+  });
+ }
+ function setFilter(value){
+  if(!["sound","visual","both"].includes(value))return categoryFilter;
+  categoryFilter=value;
+  try{root.localStorage?.setItem("vocab:imla-school:category",value)}catch(_){}
+  return categoryFilter;
+ }
+ try{
+  const saved=root.localStorage?.getItem("vocab:imla-school:category");
+  if(["sound","visual","both"].includes(saved))categoryFilter=saved;
+ }catch(_){}
+ function getFilter(){return categoryFilter}
+ function eligible(item){return !!usable(item)&&groupsForFilter(item.fa).length>0}
+ function priority(item){
+  const matches=matchingGroups(item.fa);
+  if(matches.some(group=>group.kind==="same-sound"))return 0;
+  if(matches.some(group=>group.kind==="near-sound"))return 1;
+  return 2;
+ }
  function createPrompt(item){
-  const group=familyFor(item.fa,serial)||groups[serial%groups.length];serial++;
+  const matches=groupsForFilter(item.fa);
+  const group=matches.length?matches[Math.abs(serial)%matches.length]:(familyFor(item.fa,serial)||groups[serial%groups.length]);serial++;
   const all=uniqueRows(),target=norm(item.fa),meaning=String(item.en||item.sem?.enMeaning||"").trim();
   const known=new Set(all.map(row=>norm(row.fa)));
   for(const accepted of item.acceptedForms||[])known.add(norm(accepted));
@@ -46,9 +73,9 @@
   const distractors=shuffle([...distractorSet]).slice(0,3);
   const types=["missing","reconstruct"];
   if(distractors.length)types.unshift("discriminate");
-  if(item.xe&&String(item.xe).includes(item.fa))types.push("sentence");
+  if(item.xf&&String(item.xf).includes(item.fa))types.push("sentence");
   const type=types[(serial-1)%types.length];
-  const prompt={version:1,type,target,accepted:[item.fa,...(item.acceptedForms||[])],meaning,group:{id:group.id,kind:group.kind,label:group.label,note:group.note},example:String(item.xe||""),context:String(item.xf||""),position:-1,choices:[],tiles:[]};
+  const prompt={version:1,type,target,accepted:[item.fa,...(item.acceptedForms||[])],meaning,group:{id:group.id,kind:group.kind,label:group.label,note:group.note},example:String(item.xf||""),context:String(item.xf||""),position:-1,choices:[],tiles:[]};
   if(type==="discriminate"){
    prompt.choices=shuffle([{fa:item.fa,en:meaning,correct:true},...distractors.map(fa=>({fa,en:"Practice spelling variant",correct:false}))]);
   }else if(type==="missing"){
@@ -60,7 +87,7 @@
   }else if(type==="reconstruct"){
    prompt.tiles=shuffle(chars(target).map((ch,i)=>({id:i,ch})));
   }else{
-   prompt.sentence=String(item.xe).replace(item.fa,"＿");
+   prompt.sentence=String(item.xf).replace(item.fa,"＿");
   }
   return prompt;
  }
@@ -74,5 +101,5 @@
   if(attempt===1)return "Meaning: "+prompt.meaning;
   return "Look at the established spelling: "+item.fa;
  }
- root.VocabImlaSchool=Object.freeze({id:"imla-school",title:"Shared Persian Spelling School · املا",eligible,createPrompt,validate,hint,familyFor,groups,letters});
+ root.VocabImlaSchool=Object.freeze({id:"imla-school",title:"Shared Persian Spelling School · املا",eligible,createPrompt,validate,hint,familyFor,groups,letters,setFilter,getFilter,priority});
 })(typeof window!=="undefined"?window:globalThis);
