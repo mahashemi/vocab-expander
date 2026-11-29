@@ -145,14 +145,27 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.evaluate(() => window.ensureAllTermsLoaded());
     await page.evaluate(() => window.gotoTab('cards'));
     await waitFor(page, '!!document.querySelector(".flashcard-actionbar") && !!document.querySelector(".flashcard-card")', 'Flashcards render the redesigned card and sticky controls');
-    const flashcardUx = await page.evaluate(() => ({
-      position: getComputedStyle(document.querySelector('.flashcard-actionbar')).position,
-      controls: ['pv','flipCard','nx','sh','dn'].every(id => !!document.getElementById(id)),
-      cardHeight: Math.round(document.querySelector('.flashcard-card').getBoundingClientRect().height)
-    }));
-    if (flashcardUx.position !== 'sticky' || !flashcardUx.controls || flashcardUx.cardHeight < 220) {
-      throw new Error('Flashcard controls or card layout regressed: ' + JSON.stringify(flashcardUx));
+    const flashcardUx = await page.evaluate(() => {
+      const bar=document.querySelector('.flashcard-actionbar');
+      const controls=['pv','flipCard','nx','sh','dn'].map(id=>document.getElementById(id));
+      return {
+        position:getComputedStyle(bar).position,
+        top:getComputedStyle(bar).top,
+        beforeCard:bar.compareDocumentPosition(document.querySelector('.flashcard-card')) & Node.DOCUMENT_POSITION_FOLLOWING ? true : false,
+        controls:controls.every(Boolean),
+        iconOnly:controls.every(button=>!button.textContent.trim()&&!!button.querySelector('svg')),
+        accessible:controls.every(button=>!!button.getAttribute('aria-label')&&!!button.title),
+        touchTargets:controls.every(button=>{const r=button.getBoundingClientRect();return r.width>=44&&r.height>=44}),
+        cardHeight:Math.round(document.querySelector('.flashcard-card').getBoundingClientRect().height)
+      };
+    });
+    if (flashcardUx.position !== 'sticky' || !flashcardUx.top || !flashcardUx.beforeCard || !flashcardUx.controls || !flashcardUx.iconOnly || !flashcardUx.accessible || !flashcardUx.touchTargets || flashcardUx.cardHeight < 220) {
+      throw new Error('Flashcard sticky icon toolbar or card layout regressed: ' + JSON.stringify(flashcardUx));
     }
+    await page.locator('.flashcard-actionbar').evaluate(el=>el.scrollIntoView({block:'start'}));
+    await page.evaluate(()=>window.scrollBy(0,140));
+    const stickyTop=await page.locator('.flashcard-actionbar').evaluate(el=>Math.round(el.getBoundingClientRect().top));
+    if(stickyTop>16) throw new Error('Flashcard toolbar did not remain pinned near the top while scrolling: '+stickyTop);
     await page.locator('#flipCard').click();
     await page.waitForSelector('.flashcard-card.is-revealed', { timeout: 10000 });
     const bidi = await page.evaluate(() => ({
