@@ -429,6 +429,11 @@ button.is-clicked{animation:button-confirm .34s ease-out}
  text-align:start;
 }
 bdi{unicode-bidi:isolate}
+/* Text blocks without an explicit language follow their first strong character. */
+:where(p,li,td,th,h1,h2,h3,h4,h5,h6,label,summary,figcaption):not([dir]):not([lang]){
+ unicode-bidi:plaintext;
+}
+.flashcard-card .fa{text-align:center}
 :where([lang="fa"],[lang="ar"],[dir="rtl"]) :where([lang="en"],[dir="ltr"],.bidi-ltr){
  direction:ltr;
  unicode-bidi:isolate;
