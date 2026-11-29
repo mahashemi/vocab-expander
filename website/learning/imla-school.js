@@ -58,7 +58,7 @@
    prompt.pattern=units.map((ch,i)=>i===prompt.position?"＿":ch).join("");
    prompt.tiles=shuffle([...new Set([prompt.missing,...group.letters.filter(ch=>ch!==prompt.missing).slice(0,4)])]);
   }else if(type==="reconstruct"){
-   prompt.tiles=shuffle(chars(target).filter(ch=>!/[\s‌]/.test(ch)).map((ch,i)=>({id:i,ch})));
+   prompt.tiles=shuffle(chars(target).map((ch,i)=>({id:i,ch})));
   }else{
    prompt.sentence=String(item.xe).replace(item.fa,"＿");
   }
