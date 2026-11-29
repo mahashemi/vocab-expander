@@ -27,6 +27,16 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.goto(base.toString(), { waitUntil: 'load', timeout: 120000 });
     try {
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
+    const corePayloadShape=await page.evaluate(()=>{
+      const rows=window.LEARNING_SCHOOL_DATA?.rows||[];
+      const allowed=new Set(['id','bk','ch','fa','tr','en','pos','xf','xt','xe','acceptedForms']);
+      const fields=[...new Set(rows.flatMap(row=>Object.keys(row)))];
+      return {rows:rows.length,required:rows.every(row=>row.id&&row.fa&&Number(row.bk)>0&&Number(row.ch)>=0),unexpected:fields.filter(field=>!allowed.has(field)),fields};
+    });
+    if(!corePayloadShape.rows||!corePayloadShape.required||corePayloadShape.unexpected.length){
+      throw new Error('Learning School hot-path rows contain missing or unnecessary fields: '+JSON.stringify(corePayloadShape));
+    }
+    console.log('PASS: Learning School initial index contains only validated hot-path fields');
     } catch (error) {
       const diagnostics = await page.evaluate(() => ({
         url: location.href,
