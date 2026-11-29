@@ -2,8 +2,8 @@
 "use strict";
 const assert=require("node:assert/strict");
 global.window={LEARNING_SCHOOL_DATA:{rows:[
- {fa:"صبر",en:"patience",xe:"او با صبر منتظر ماند.",bk:1,ch:1,id:"1|1|صبر"},
- {fa:"سیر",en:"garlic",xe:"سیر را خرد کرد.",bk:1,ch:2,id:"1|2|سیر"},
+ {fa:"صبر",en:"patience",xf:"او با صبر منتظر ماند.",bk:1,ch:1,id:"1|1|صبر"},
+ {fa:"سیر",en:"garlic",xf:"سیر را خرد کرد.",bk:1,ch:2,id:"1|2|سیر"},
  {fa:"ثواب",en:"spiritual reward",bk:2,ch:1,id:"2|1|ثواب"},
  {fa:"ذکر",en:"remembrance",bk:2,ch:2,id:"2|2|ذکر"},
  {fa:"ضرب",en:" ضرب / ضربه",bk:2,ch:3,id:"2|3|ضرب"},
@@ -33,7 +33,7 @@ global.window={LEARNING_SCHOOL_DATA:{rows:[
  {fa:"کار",en:"work",bk:1,ch:16,id:"1|16|کار"},
  {fa:"گلاب",en:"rosewater",bk:2,ch:11,id:"2|11|گلاب"},
  {fa:"خانه",en:"house",acceptedForms:["خانۀ"],bk:1,ch:17,id:"1|17|خانه"},
- {fa:"از طرف",en:"on behalf of",xe:"نامه از طرف او رسید.",bk:3,ch:4,id:"3|4|از طرف"}
+ {fa:"از طرف",en:"on behalf of",xf:"نامه از طرف او رسید.",bk:3,ch:4,id:"3|4|از طرف"}
 ]}};
 require("../website/learning/imla-school.js");
 const mode=window.VocabImlaSchool;
@@ -53,7 +53,7 @@ assert.equal(mode.eligible({fa:"صبر",en:"patience"}),true);
 assert.equal(mode.eligible({fa:"پدر",en:"father"}),true);
 assert.ok(mode.priority({fa:"صبر"})<mode.priority({fa:"پدر"}),"both mode ranks sound families before visual-only families");
 mode.setFilter("sound");
-const item={fa:"صبر",en:"patience",acceptedForms:["صبّر"],xe:"او با صبر منتظر ماند."};
+const item={fa:"صبر",en:"patience",acceptedForms:["صبّر"],xf:"او با صبر منتظر ماند."};
 const house={fa:"خانه",en:"house",acceptedForms:["خانۀ"]};
 assert.equal(mode.validate(house,"خانۀ",{accepted:[house.fa,...house.acceptedForms],type:"reconstruct"}).correct,true,"explicitly recorded legitimate spelling variants are accepted");
 assert.equal(mode.validate(item,"سبر",{accepted:[item.fa],type:"reconstruct"}).correct,false);
