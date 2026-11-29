@@ -162,10 +162,21 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if (flashcardUx.position !== 'sticky' || !flashcardUx.top || !flashcardUx.beforeCard || !flashcardUx.controls || !flashcardUx.iconOnly || !flashcardUx.accessible || !flashcardUx.touchTargets || flashcardUx.cardHeight < 220) {
       throw new Error('Flashcard sticky icon toolbar or card layout regressed: ' + JSON.stringify(flashcardUx));
     }
-    await page.locator('.flashcard-actionbar').evaluate(el=>el.scrollIntoView({block:'start'}));
-    await page.evaluate(()=>window.scrollBy(0,140));
-    const stickyTop=await page.locator('.flashcard-actionbar').evaluate(el=>Math.round(el.getBoundingClientRect().top));
-    if(stickyTop>16) throw new Error('Flashcard toolbar did not remain pinned near the top while scrolling: '+stickyTop);
+    const stickyPosition=await page.locator('.flashcard-actionbar').evaluate(async el=>{
+      let scrollParent=null;
+      for(let p=el.parentElement;p;p=p.parentElement){
+        const style=getComputedStyle(p);
+        if(/(auto|scroll|overlay)/.test(style.overflowY)&&p.scrollHeight>p.clientHeight+2){scrollParent=p;break;}
+      }
+      const scroller=scrollParent||document.scrollingElement;
+      el.scrollIntoView({block:'start'});
+      const before=el.getBoundingClientRect().top;
+      scroller.scrollTop+=140;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const after=el.getBoundingClientRect().top;
+      return {before,after,delta:Math.abs(after-before),scroller:scrollParent?.tagName||'document'};
+    });
+    if(stickyPosition.delta>3) throw new Error('Flashcard toolbar did not remain pinned in its actual scroll context: '+JSON.stringify(stickyPosition));
     await page.locator('#flipCard').click();
     await page.waitForSelector('.flashcard-card.is-revealed', { timeout: 10000 });
     const bidi = await page.evaluate(() => ({
