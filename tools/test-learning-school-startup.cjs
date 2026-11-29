@@ -103,6 +103,20 @@ async function waitFor(page, expression, label, timeout = 60000) {
       family: document.querySelector('.imla-family')?.innerText || '',
       term: document.querySelector('.learning-progress-line')?.innerText || ''
     }));
+    const spellingFilters = await page.evaluate(() => ({
+      controls: ['sound','visual','both'].every(value => !!document.querySelector('[data-imla-filter="' + value + '"]')),
+      selected: document.querySelector('[data-imla-filter="sound"]')?.getAttribute('aria-pressed'),
+      defaultFilter: window.VocabImlaSchool.getFilter()
+    }));
+    if (!spellingFilters.controls || spellingFilters.selected !== 'true' || spellingFilters.defaultFilter !== 'sound') {
+      throw new Error('Sound-first spelling filter is not visible and selected by default: ' + JSON.stringify(spellingFilters));
+    }
+    await page.locator('[data-imla-filter="visual"]').click();
+    await waitFor(page, 'window.VocabImlaSchool.getFilter() === "visual" && document.querySelector("[data-imla-filter=visual]")?.getAttribute("aria-pressed") === "true"', 'Learner can switch to visually confusable letter practice');
+    await page.locator('[data-imla-filter="both"]').click();
+    await waitFor(page, 'window.VocabImlaSchool.getFilter() === "both"', 'Both spelling families can be practised with sound families prioritised');
+    await page.locator('[data-imla-filter="sound"]').click();
+    await waitFor(page, 'window.VocabImlaSchool.getFilter() === "sound"', 'Learner can restore the sound-first spelling queue');
     if (spellingUx.position !== 'sticky' || !spellingUx.controls || !spellingUx.family) {
       throw new Error('Shared spelling practice controls are not accessible/sticky: ' + JSON.stringify(spellingUx));
     }
@@ -141,7 +155,16 @@ async function waitFor(page, expression, label, timeout = 60000) {
     }
     await page.locator('#flipCard').click();
     await page.waitForSelector('.flashcard-card.is-revealed', { timeout: 10000 });
-    console.log('PASS: Flashcards provide larger cards and sticky Previous/Flip/Next/Shuffle/Memorized actions');
+    const bidi = await page.evaluate(() => ({
+      persian: getComputedStyle(document.querySelector('.flashcard-card .fa')).direction,
+      english: getComputedStyle(document.querySelector('.semantic-card[lang="en"]') || document.querySelector('.flashcard-card .tr')).direction,
+      arabic: document.querySelector('.semantic-card[lang="ar"]') ? getComputedStyle(document.querySelector('.semantic-card[lang="ar"]')).direction : null,
+      isolated: getComputedStyle(document.querySelector('bdi')).unicodeBidi
+    }));
+    if (bidi.persian !== 'rtl' || bidi.english !== 'ltr' || (bidi.arabic && bidi.arabic !== 'rtl')) {
+      throw new Error('Mixed Persian/English/Arabic direction is inconsistent: ' + JSON.stringify(bidi));
+    }
+    console.log('PASS: Persian/Arabic render RTL while English/transliteration remain isolated LTR across vocabulary cards');
 
     // Measure the same click-to-first-exercise path on a mobile viewport
     // with the same 3G-like network and 4x CPU throttling used by the site baseline.
