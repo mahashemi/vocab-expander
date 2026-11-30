@@ -39,6 +39,14 @@ try {
     assert.ok(meaning && meaning.faMeaning && meaning.enMeaning && meaning.arMeaning, "planned trilingual meaning must be present: " + fa);
   }
   assert.deepEqual(manifest.globals, result.payload.globals, "dedup audit and chapter metadata must remain exact");
+  const expectedSourceCounts = Object.fromEntries(["FA3", "KH3", "N3", "SH3"].map(prefix => [
+    prefix,
+    result.payload.rows.filter(row => (row.sources || [row.source]).some(source => String(source || "").startsWith(prefix + "-"))).length
+  ]));
+  assert.deepEqual(manifest.sourceCounts, expectedSourceCounts, "portal source counts must remain complete even when only one unit is loaded");
+  assert.deepEqual(manifest.progressMigration.canonicalIds, result.payload.rows.map(row => row.id));
+  assert.deepEqual(manifest.progressMigration.legacyIdTargets["3|4|KH3-04|اختراع"], ["3|17|FA3-17|اختراع"], "legacy progress must map to the canonical cross-unit card even when its unit is not loaded");
+
   assert.ok(manifest.units.every(unit => unit.gzipBytes < result.fullGzipBytes / 2));
   console.log("PASS: " + manifest.units.length + " Term 03 unit bundles reconstruct all " + manifest.totalRows + " cards and every available row-level trilingual meaning; " + manifest.plannedSemanticRecords.length + " planned semantic records are complete.");
 } finally {
