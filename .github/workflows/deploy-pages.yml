@@ -310,6 +310,7 @@ jobs:
           node tools/build-learning-school-index.cjs
           node tools/test-learning-school-startup.cjs
           node tools/test-lazy-loading.cjs
+          node tools/test-flashcard-toolbar-layout.cjs
 
       - name: Upload generated Learning School static data
         uses: actions/upload-artifact@v4
