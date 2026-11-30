@@ -1311,9 +1311,9 @@ function ensureVocabularyModal(scope){
   modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.style.overflow=previousOverflow;
   if(returnFocus&&returnFocus.isConnected)returnFocus.focus();
  };
- window.openSharedVocabularyCard=(id,trigger,rowOverride)=>{
+ window.openSharedVocabularyCard=(id,trigger,rowOverride,openRevealed=false)=>{
   current=rowOverride&&String(rowOverride.id)===String(id)?rowOverride:(all().find(i=>String(i.id)===String(id))||null);if(!current)return false;
-  returnFocus=trigger||document.activeElement;previousOverflow=document.body.style.overflow;revealed=false;render();
+  returnFocus=trigger||document.activeElement;previousOverflow=document.body.style.overflow;revealed=Boolean(openRevealed);render();
   modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';closeButton.focus();
   return true;
  };
