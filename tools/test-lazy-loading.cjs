@@ -748,7 +748,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
       localStorage.setItem('persian_done_v1', JSON.stringify(['3|4|KH3-04|اختراع']));
     });
     await migrationPage.goto(target + '#/term/3/fa/chapter/1', { waitUntil: 'load', timeout: 120000 });
-    await waitFor(migrationPage, 'window.TERM03_DEDUP_APPLIED === true', 'Term 03 saved-progress migration runs for a returning learner');
+    await waitFor(migrationPage, 'window.TERM03_UNIT_SEMANTICS_READY === true && window.TERM03_CURRENT_UNIT === 1 && window.TERM03_DEDUP_AUDIT?.progressMigrated === true', 'Term 03 unit is ready and saved-progress migration has completed for a returning learner');
     const migration = await migrationPage.evaluate(() => ({
       audit: window.TERM03_DEDUP_AUDIT,
       done: JSON.parse(localStorage.getItem('persian_done_v1') || '[]')
@@ -766,7 +766,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
       localStorage.setItem('term03_dedup_migration_v1', '1');
     });
     await cleanupPage.goto(target + '#/term/3/fa/chapter/1', { waitUntil: 'load', timeout: 120000 });
-    await waitFor(cleanupPage, 'window.TERM03_DEDUP_APPLIED === true', 'Term 03 progress cleanup runs even when canonical completion already exists');
+    await waitFor(cleanupPage, 'window.TERM03_UNIT_SEMANTICS_READY === true && window.TERM03_CURRENT_UNIT === 1 && window.TERM03_DEDUP_AUDIT?.progressMigrated === true', 'Term 03 unit is ready and stale progress cleanup has completed');
     const cleanedProgress = await cleanupPage.evaluate(() => ({
       audit: window.TERM03_DEDUP_AUDIT,
       done: JSON.parse(localStorage.getItem('persian_done_v1') || '[]')
