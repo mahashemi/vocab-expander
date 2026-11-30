@@ -1422,6 +1422,8 @@ function speeches(){
 
 function render(){if(tab==="portal"){return}({home,cards,quiz:startQuiz,khulasa,essays,speeches})[tab]()}
 function gotoTab(t){tab=t;bkSel.hidden=chSel.hidden=!["home","cards","quiz"].includes(t);document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));deck=[];idx=0;flip=false;render()}
+// Expose the study-list renderer explicitly for the portal/router script.
+window.home = home;
 document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>gotoTab(b.dataset.t));
 chSel.onchange=()=>{deck=[];idx=0;flip=false;render()};
 bkSel.onchange=()=>{fillCh();deck=[];idx=0;flip=false;render()};

@@ -154,7 +154,8 @@
   await window.gotoTab("home");
  }
  function back(){activeTerm=null;tab="portal";bkSel.value="all";fillCh();$id("termNav").hidden=true;render()}
- const originalHome=home;
+ const originalHome=window.home;
+ if(typeof originalHome!=="function") throw new Error("The study-list renderer was not exposed by the app bootstrap.");
  window.home=function(){originalHome();const title=activeTerm===1?"Term One":activeTerm===2?"Term Two":"Term Three · Persian";
   const description=activeTerm===3?"Farsi Umumi, Khwandan, Newestan and Shunidan are brought together here. Each Farsi Umumi chapter includes a learning summary, linked lesson vocabulary, and dedicated writing and speaking practice.":activeTerm===2?"Term 02 includes vocabulary and grammar from all 60 source lessons, chapter summaries, writing and speaking practice.":"Term 01 is being built from its Farsi Umumi, Khwandan, Newestan and Shunidan source lessons.";
   const codes=activeTerm===3?["FA3","KH3","N3","SH3"]:activeTerm===2?["FA2","KH2","N2","SH2"]:[],sourceCounts=codes.map(code=>({code,count:all().filter(x=>x.bk===activeTerm&&(x.sources||[x.source]).some(src=>String(src||"").startsWith(code+"-"))).length}));
