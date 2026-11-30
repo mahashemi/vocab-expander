@@ -224,6 +224,7 @@
    if(routeName==="newestan")await window.ensureFeatureLoaded(term,"essays");
   }catch(error){if(request===routeRequest){applyingRoute=false;document.documentElement.classList.remove("route-boot");}console.error(error);return}
   if(request!==routeRequest)return;
+  if(term===3&&kind==="chapter"&&value)window.TERM03_CURRENT_UNIT=Number(value);
   activeTerm=term;bkSel.value=String(term);fillCh();
   if(routeName==="newestan")window.__vocabRouteLesson=Math.max(1,Math.min(10,Number(value)||1));else window.__vocabRouteLesson=null;
   if(routeName==="sukhanrani")speechCh=Number(value)|| (term===2?1:20);
