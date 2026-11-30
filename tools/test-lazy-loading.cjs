@@ -258,7 +258,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
     if (!directRouteState.boot && !(directRouteState.requestedRoute && directRouteState.contentReady)) {
       throw new Error('A direct deep link exposed the static portal before the requested route was ready: ' + JSON.stringify(directRouteState));
     }
-    await waitFor(page, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800 && window.getLoadedTermNumbers().includes(3)', 'direct Term 03 deep link loads the full deduplicated vocabulary');
+    await waitFor(page, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 0 && window.TERM3_DATA.every(row => Number(row.unit) === 1) && window.TERM03_UNIT_SEMANTICS_READY === true', 'direct Term 03 deep link loads only the requested unit with its meanings');
     await waitFor(page, '!document.documentElement.classList.contains("route-boot") && location.hash === "#/term/3/fa/chapter/1" && document.querySelector(".term-welcome")', 'deep link reveals its requested page without a portal flash');
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     const refreshRouteState = await page.evaluate(() => ({
@@ -270,15 +270,30 @@ async function waitFor(page, expression, label, timeout = 120000) {
       throw new Error('Refreshing a deep link exposed the portal before the requested route was ready: ' + JSON.stringify(refreshRouteState));
     }
     await waitFor(page, 'window.TERM03_DEDUP_APPLIED === true && !document.documentElement.classList.contains("route-boot") && location.hash === "#/term/3/fa/chapter/1" && document.querySelector(".term-welcome")', 'hard refresh restores the exact Term 03 chapter route');
-    await waitFor(page, 'window.TERM03_SEMANTICS_READY === true', 'Term 03 supplementary semantics load after the first route render');
-    const semanticBatchRequests = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => /term03-additional-semantics-(?:bundle|\d+)\.js(?:\?|$)/.test(entry.name)).map(entry => entry.name));
-    if (semanticBatchRequests.length !== 1 || !semanticBatchRequests[0].includes('term03-additional-semantics-bundle.js')) {
-      throw new Error('Term 03 semantic enrichment must use exactly one bundled request; got ' + semanticBatchRequests.length);
+    await waitFor(page, 'window.TERM03_UNIT_SEMANTICS_READY === true && window.TERM03_SEMANTICS_READY !== true', 'Term 03 chapter meanings load with the selected unit only');
+    const unitSemanticState = await page.evaluate(() => ({
+      loadedUnits: window.TERM03_LOADED_UNITS || [],
+      plannedCount: window.TERM03_UNIT_MANIFEST.plannedSemanticRecords.length,
+      missingCount: window.TERM03_DEDUP_AUDIT.missingSemantics.length,
+      missingLoadedRows: window.TERM3_DATA.filter(row => window.TERM03_UNIT_MANIFEST.plannedSemanticRecords.includes(row.fa) &&
+        (!window.PERSIAN_SEMANTICS[row.fa] || !window.PERSIAN_SEMANTICS[row.fa].faMeaning ||
+         !window.PERSIAN_SEMANTICS[row.fa].enMeaning || !window.PERSIAN_SEMANTICS[row.fa].arMeaning)).map(row => row.fa),
+      pending: window.TERM03_SEMANTICS_PENDING,
+      globalReady: window.TERM03_SEMANTICS_READY
+    }));
+    if (unitSemanticState.loadedUnits.join(',') !== '1' || !unitSemanticState.pending || unitSemanticState.globalReady ||
+        unitSemanticState.missingCount <= 0 || unitSemanticState.missingCount >= unitSemanticState.plannedCount ||
+        unitSemanticState.missingLoadedRows.length) {
+      throw new Error('Term 03 direct chapter must include all of its own meanings while leaving other units unloaded: ' + JSON.stringify(unitSemanticState));
     }
-    console.log('PASS: 46 supplementary semantic batches are delivered in one lazy request');
+    const semanticBatchRequests = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => /term03-additional-semantics-(?:bundle|\\d+)\\.js(?:\\?|$)/.test(entry.name)).map(entry => entry.name));
+    if (semanticBatchRequests.length !== 0) {
+      throw new Error('A chapter route must not fetch the global Term 03 semantic bundle; got ' + semanticBatchRequests.length + ' requests');
+    }
+    console.log('PASS: direct Term 03 chapter includes its trilingual meanings without downloading other units');
     const dedupAudit = await page.evaluate(() => window.TERM03_DEDUP_AUDIT);
-    if (!dedupAudit || dedupAudit.expectedAfter !== dedupAudit.after || dedupAudit.after !== dedupAudit.actualBefore - dedupAudit.approvedMerges - dedupAudit.decisionMerges || dedupAudit.missing.length || dedupAudit.duplicateIds.length || dedupAudit.duplicateHeadwordPos.length || dedupAudit.missingSemantics.length || dedupAudit.sourceLoss.length) {
-      throw new Error('Term 03 deduplication audit is inconsistent: ' + JSON.stringify(dedupAudit));
+    if (!dedupAudit || dedupAudit.expectedAfter !== dedupAudit.after || dedupAudit.after !== dedupAudit.actualBefore - dedupAudit.approvedMerges - dedupAudit.decisionMerges || dedupAudit.missing.length || dedupAudit.duplicateIds.length || dedupAudit.duplicateHeadwordPos.length || dedupAudit.sourceLoss.length) {
+      throw new Error('Term 03 unit deduplication audit is inconsistent: ' + JSON.stringify(dedupAudit));
     }
     if (dedupAuditErrors.length) throw new Error('Term 03 deduplication emitted an audit error: ' + dedupAuditErrors.join(' | '));
     console.log('PASS: Term 03 dedup audit reconciles against the live pre-merge dataset (' + dedupAudit.actualBefore + ' → ' + dedupAudit.after + ')');
