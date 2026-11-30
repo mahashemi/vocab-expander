@@ -307,6 +307,7 @@ jobs:
           node tools/build-term03-final-data.cjs
           node tools/test-term03-final-data.cjs
           node tools/test-term03-unit-bundles.cjs
+          node tools/test-term03-unit-semantic-bundles.cjs
           node tools/build-learning-school-index.cjs
           node tools/test-learning-school-startup.cjs
           node tools/test-lazy-loading.cjs
