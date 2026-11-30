@@ -229,7 +229,7 @@
             const plannedHeadwords = new Set(payload.plannedSemanticChecks);
             const norm = value => String(value || "").normalize("NFKC")
               .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
-              .replace(/[\\u064B-\\u065F\\u0670\\u0640\\u200c\\sـ]/g, "")
+              .replace(/[\u064B-\u065F\u0670\u0640\u200c\sـ]/g, "")
               .trim();
             window.__refreshTerm03DedupSemanticAudit = () => {
               const semantics = window.PERSIAN_SEMANTICS || {};
