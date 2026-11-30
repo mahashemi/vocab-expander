@@ -135,7 +135,13 @@
    results.querySelectorAll("[data-result]").forEach(btn=>btn.onclick=async()=>{
     const x=hits[Number(btn.dataset.result)];if(!x)return;
     if(x.kind==="Verb Treasury"){activeTerm=null;$id("termNav").hidden=true;await window.ensureAllTermsLoaded();if(window.openVerbSearch)await window.openVerbSearch(x.label);else await window.gotoTab("verbs");return}
-    await enterTerm(Number(x.bk));if(x.ch!=null){chSel.value=String(x.ch);render()}$id("termNav").scrollIntoView({behavior:"smooth",block:"start"});
+    // Open the exact canonical search record in the shared modal. Keep the
+    // portal, query, result list and scroll position untouched.
+    if(window.openSharedVocabularyCard){
+     window.openSharedVocabularyCard(x.id,btn,x.record,true);
+    }else{
+     meta.textContent="The vocabulary card is not ready yet. Please refresh and try again.";
+    }
    });
   };
   input.oninput=renderResults;
