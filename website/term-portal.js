@@ -138,7 +138,7 @@
     // Open the exact canonical search record in the shared modal. Keep the
     // portal, query, result list and scroll position untouched.
     if(window.openSharedVocabularyCard){
-     window.openSharedVocabularyCard(x.id,btn,x.record,true);
+     window.openSharedVocabularyCard(x.id,btn,x.record,true,{items:hits,index:Number(btn.dataset.result)});
     }else{
      meta.textContent="The vocabulary card is not ready yet. Please refresh and try again.";
     }
