@@ -231,6 +231,98 @@ async function waitFor(page, expression, label, timeout = 60000) {
       console.log('PASS: Term ' + String(term).padStart(2, '0') + ' seeded spelling evidence recommends and opens Spelling School');
     }
 
+    // Seed the two meaning-retrieval languages and Skip-gram independently.
+    // Each scenario seeds every eligible source-backed row so the weak queue
+    // can select a real item in each term without inventing semantics.
+    const recommendationScenarios = [
+      { modeId: 'meaning-recall-en', language: 'en', expectedDir: 'auto' },
+      { modeId: 'meaning-recall-ar', language: 'ar', expectedDir: 'rtl' },
+      { modeId: 'skip-gram', language: null, expectedDir: 'auto' }
+    ];
+    for (const scenario of recommendationScenarios) {
+      const seededByTerm = await page.evaluate(({ modeId, language }) => {
+        const rows = window.LEARNING_SCHOOL_DATA?.rows || [];
+        const eligible = rows.filter(row => modeId === 'skip-gram'
+          ? window.VocabSkipGram?.eligible?.(row, {})
+          : window.VocabMeaningRecall?.eligible?.(row, { language }));
+        const counts = { 1: 0, 2: 0, 3: 0 };
+        const now = Date.now();
+        const events = [];
+        for (const row of eligible) {
+          counts[Number(row.bk)] = (counts[Number(row.bk)] || 0) + 1;
+          const itemId = window.VocabLearningManifest.identityForRow(row);
+          for (let attempt = 0; attempt < 2; attempt++) {
+            events.push({
+              itemId,
+              legacyId: row.id,
+              modeId,
+              occurredAt: new Date(now - (2 - attempt) * 86400000 - events.length).toISOString(),
+              correct: false,
+              response: '',
+              errorTypes: modeId.startsWith('meaning-recall-') ? ['meaning-mismatch'] : ['missing-letter'],
+              errorPositions: [],
+              errorDetails: [],
+              hintsUsed: modeId === 'skip-gram' ? 1 : 0,
+              elapsedMs: 1200,
+              promptVersion: 1
+            });
+          }
+        }
+        if (!events.length) throw new Error('No source-backed rows are eligible for ' + modeId);
+        localStorage.setItem('vocab_learning_attempts_v1', JSON.stringify(events));
+        return { counts, attempts: events.length };
+      }, scenario);
+      for (const term of [1, 2, 3]) {
+        if (!seededByTerm.counts[term]) {
+          throw new Error('No eligible Term ' + term + ' source-backed rows for ' + scenario.modeId + ': ' + JSON.stringify(seededByTerm));
+        }
+      }
+      await page.reload({ waitUntil: 'load', timeout: 120000 });
+      await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
+      if (scenario.modeId.startsWith('meaning-recall-')) {
+        await page.locator('[data-mode="meaning-recall"]').click();
+        await waitFor(page, 'window.LEARNING_SCHOOL_SEMANTICS_READY === true', 'Meaning Recall semantics are ready for ' + scenario.language);
+        await page.locator('#learningMeaningLanguage').selectOption(scenario.language);
+      } else {
+        await page.locator('[data-mode="skip-gram"]').click();
+      }
+      for (const term of [1, 2, 3]) {
+        await page.locator('#learningTerm').selectOption(String(term));
+        await page.locator('#learningQueue').selectOption('weak');
+        await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
+        const recommended = await page.locator('#learningTryRecommended').getAttribute('data-recommended-mode');
+        if (recommended !== scenario.modeId) {
+          throw new Error('Term ' + term + ' should recommend ' + scenario.modeId + ' from seeded evidence; got ' + recommended);
+        }
+        await page.locator('#learningAnswer').fill('definitely-not-the-answer');
+        await page.locator('#learningCheck').click();
+        await page.waitForFunction(() => {
+          const button = document.querySelector('#learningTryRecommended');
+          return button && !button.disabled;
+        }, null, { timeout: 10000 });
+        await page.locator('#learningTryRecommended').click();
+        if (scenario.modeId.startsWith('meaning-recall-')) {
+          const state = await page.evaluate(() => ({
+            active: document.querySelector('[data-mode="meaning-recall"]')?.classList.contains('pri'),
+            language: document.querySelector('#learningMeaningLanguage')?.value,
+            direction: document.querySelector('#learningAnswer')?.getAttribute('dir')
+          }));
+          if (!state.active || state.language !== scenario.language || state.direction !== scenario.expectedDir) {
+            throw new Error('Try did not open the recommended meaning-recall language for Term ' + term + ': ' + JSON.stringify(state));
+          }
+        } else {
+          const state = await page.evaluate(() => ({
+            active: document.querySelector('[data-mode="skip-gram"]')?.classList.contains('pri'),
+            mask: !!document.querySelector('.learning-mask')
+          }));
+          if (!state.active || !state.mask) {
+            throw new Error('Try did not open Skip-gram for Term ' + term + ': ' + JSON.stringify(state));
+          }
+        }
+        console.log('PASS: Term ' + String(term).padStart(2, '0') + ' seeded ' + scenario.modeId + ' recommendation and actual Try action');
+      }
+    }
+
     await page.evaluate(() => window.ensureAllTermsLoaded());
     await page.evaluate(() => window.gotoTab('cards'));
     await waitFor(page, '!!document.querySelector(".flashcard-actionbar") && !!document.querySelector(".flashcard-card")', 'Flashcards render the redesigned card and sticky controls');
