@@ -104,5 +104,5 @@ function writeSemanticUnitBundles(outputDir = fs.mkdtempSync(path.join(os.tmpdir
   return { payload, semantics, manifest, outputDir, fullGzipBytes, totalUnitGzipBytes, largestUnitGzipBytes };
 }
 
-if (require.main === module) writeSemanticUnitBundles();
+if (require.main === module) writeSemanticUnitBundles(process.argv[2] ? path.resolve(process.argv[2]) : undefined);
 module.exports = { writeSemanticUnitBundles };

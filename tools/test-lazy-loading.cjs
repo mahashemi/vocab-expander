@@ -70,8 +70,8 @@ async function waitFor(page, expression, label, timeout = 120000) {
     if (!freshRouteState.boot && !(freshRouteState.requestedRoute && freshRouteState.contentReady)) {
       throw new Error('Fresh Term 03 deep link exposed the portal before its requested route was ready: ' + JSON.stringify(freshRouteState));
     }
-    await waitFor(directPage, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800', 'fresh Term 03 deep link loads independently of prior term navigation');
-    await waitFor(directPage, 'window.TERM03_DEDUP_AUDIT && window.TERM03_DEDUP_AUDIT.after === window.TERM3_DATA.length && window.TERM03_DEDUP_AUDIT.expectedAfter === window.TERM3_DATA.length', 'precomputed Term 03 snapshot restores its complete dedup audit');
+    await waitFor(directPage, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 0 && window.TERM3_DATA.every(row => Number(row.unit) === 1) && Array.isArray(window.TERM3_UNIT_INDEX) && window.TERM3_UNIT_INDEX.length === 20', 'fresh Term 03 deep link loads only its requested unit and retains the complete chapter index');
+    await waitFor(directPage, 'window.TERM03_DEDUP_AUDIT && window.TERM03_DEDUP_AUDIT.after === 2093 && window.TERM03_DEDUP_AUDIT.expectedAfter === 2093', 'unit-scoped Term 03 manifest restores the complete global dedup audit');
     const compressedCoreDelivery = await directPage.evaluate(() => {
       const names = performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname);
       const coreScripts = [
@@ -82,31 +82,37 @@ async function waitFor(page, expression, label, timeout = 120000) {
         "term03-kh3-n3-additions-01.js","term03-chapter-mapping.js","term03-dedup.js"
       ];
       return {
-        request: names.some(name => name.endsWith("/term03-final-data.json.gz")),
+        manifest: names.some(name => name.endsWith("/term03-semantic-unit-manifest.json")),
+        unit: names.some(name => name.endsWith("/term03-unit-01.json.gz")),
+        fullSnapshot: names.some(name => name.endsWith("/term03-final-data.json.gz")),
         oldCompressed: names.some(name => name.endsWith("/term03-core-data.json.gz")),
         legacyRequests: names.filter(name => coreScripts.some(file => name.endsWith("/" + file)))
       };
     });
-    if (!compressedCoreDelivery.request || compressedCoreDelivery.oldCompressed || compressedCoreDelivery.legacyRequests.length) {
-      throw new Error("Modern Term 03 routes should use one precomputed final-data asset and skip all core source scripts: " + JSON.stringify(compressedCoreDelivery));
+    if (!compressedCoreDelivery.manifest || !compressedCoreDelivery.unit || compressedCoreDelivery.fullSnapshot ||
+        compressedCoreDelivery.oldCompressed || compressedCoreDelivery.legacyRequests.length) {
+      throw new Error("Modern chapter routes should use the unit manifest + requested unit only: " + JSON.stringify(compressedCoreDelivery));
     }
     const freshTermIsolation = await directPage.evaluate(() => ({ term1: typeof window.TERM1_DATA, term2: typeof window.TERM2_DATA }));
     if (freshTermIsolation.term1 !== 'undefined' || freshTermIsolation.term2 !== 'undefined') throw new Error('A direct Term 03 route downloaded unrelated Term 01/02 data: ' + JSON.stringify(freshTermIsolation));
     await waitFor(directPage, '!document.documentElement.classList.contains("route-boot") && document.querySelector(".term-welcome")', 'fresh Term 03 lesson renders before cross-term enrichment');
-    const semanticLoadOrder = await directPage.evaluate(() => {
-      const marks = performance.getEntriesByName('vocab-term03-route-ready');
-      const firstRouteReady = marks.length ? Math.min(...marks.map(mark => mark.startTime)) : null;
-      const names = ['semantic-meanings.js', 'term01-semantic-additions.js', 'term02-additional-semantics-01.js', 'term02-additional-semantics-02.js'];
-      const resources = performance.getEntriesByType('resource')
-        .filter(entry => names.some(name => new URL(entry.name).pathname.endsWith('/' + name)))
-        .map(entry => ({ name: new URL(entry.name).pathname.split('/').pop(), startTime: entry.startTime }));
-      return { firstRouteReady, resources };
-    });
-    if (semanticLoadOrder.firstRouteReady === null || semanticLoadOrder.resources.some(resource => resource.startTime < semanticLoadOrder.firstRouteReady)) {
-      throw new Error('Shared semantic dependencies loaded before the first Term 03 route render: ' + JSON.stringify(semanticLoadOrder));
+    const directPageSemanticState = await directPage.evaluate(() => ({
+      ready: window.TERM03_UNIT_SEMANTICS_READY === true,
+      globalReady: window.TERM03_SEMANTICS_READY === true,
+      pending: window.TERM03_SEMANTICS_PENDING === true,
+      loadedUnits: window.TERM03_LOADED_UNITS || [],
+      missingLoadedRows: window.TERM3_DATA.filter(row => window.TERM03_UNIT_MANIFEST.plannedSemanticRecords.includes(row.fa) &&
+        (!window.PERSIAN_SEMANTICS[row.fa] || !window.PERSIAN_SEMANTICS[row.fa].faMeaning ||
+         !window.PERSIAN_SEMANTICS[row.fa].enMeaning || !window.PERSIAN_SEMANTICS[row.fa].arMeaning)).map(row => row.fa),
+      semanticScripts: performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname)
+        .filter(name => ["semantic-meanings.js","term01-semantic-additions.js","term02-additional-semantics-01.js","term02-additional-semantics-02.js"].some(file => name.endsWith("/" + file)))
+    }));
+    if (!directPageSemanticState.ready || directPageSemanticState.globalReady || !directPageSemanticState.pending ||
+        directPageSemanticState.loadedUnits.join(",") !== "1" || directPageSemanticState.missingLoadedRows.length ||
+        directPageSemanticState.semanticScripts.length) {
+      throw new Error("The direct Term 03 route should carry only its unit's complete semantics without loading global dictionaries: " + JSON.stringify(directPageSemanticState));
     }
-    console.log('PASS: shared semantic dependencies load after the first Term 03 route render');
-    await waitFor(directPage, 'window.TERM03_SEMANTICS_READY === true', 'fresh Term 03 route completes its own trilingual enrichment');
+    console.log("PASS: Term 03 chapter data and all its trilingual meanings load together without unrelated semantic bundles");
     const isolatedAfterEnrichment = await directPage.evaluate(() => ({
       term1: typeof window.TERM1_DATA,
       term2: typeof window.TERM2_DATA,
@@ -116,14 +122,35 @@ async function waitFor(page, expression, label, timeout = 120000) {
       throw new Error('A Term 03 chapter route eagerly loaded unrelated term payloads: ' + JSON.stringify(isolatedAfterEnrichment));
     }
     let freshDedupAudit = await directPage.evaluate(() => window.TERM03_DEDUP_AUDIT);
-    if (!freshDedupAudit || freshDedupAudit.missingSemantics.length || freshDedupAudit.missing.length || freshDedupAudit.duplicateIds.length || freshDedupAudit.duplicateHeadwordPos.length || freshDedupAudit.sourceLoss.length) {
-      throw new Error('Fresh Term 03 route is missing reviewed trilingual semantic dependencies: ' + JSON.stringify(freshDedupAudit));
+    const missingLoadedSemantics = await directPage.evaluate(() => window.TERM3_DATA.filter(row =>
+      window.TERM03_UNIT_MANIFEST.plannedSemanticRecords.includes(row.fa) &&
+      (!window.PERSIAN_SEMANTICS[row.fa] || !window.PERSIAN_SEMANTICS[row.fa].faMeaning ||
+       !window.PERSIAN_SEMANTICS[row.fa].enMeaning || !window.PERSIAN_SEMANTICS[row.fa].arMeaning)).map(row => row.fa));
+    if (!freshDedupAudit || missingLoadedSemantics.length || freshDedupAudit.missing.length ||
+        freshDedupAudit.duplicateIds.length || freshDedupAudit.duplicateHeadwordPos.length || freshDedupAudit.sourceLoss.length) {
+      throw new Error('Fresh Term 03 unit is missing reviewed data or meanings: ' + JSON.stringify({audit:freshDedupAudit,missingLoadedSemantics}));
     }
+    const chapterSelectorVisible = await directPage.locator("#ch").isVisible();
+    if (!chapterSelectorVisible) throw new Error("A unit-scoped Term 03 home route must expose the chapter selector so learners can reach the other units.");
+    await directPage.evaluate(() => {
+      const select = document.getElementById("ch");
+      select.value = "2";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await waitFor(directPage, 'window.TERM03_LOADED_UNITS && window.TERM03_LOADED_UNITS.includes(2) && window.TERM3_DATA.some(row => Number(row.unit) === 2)', 'changing chapter loads the next Term 03 unit on demand');
+    const chapterOptions = await directPage.locator("#ch option").count();
+    if (chapterOptions !== 21) throw new Error("Term 03 chapter selector should list all 20 units plus All chapters: " + chapterOptions);
+    await directPage.evaluate(() => {
+      const select = document.getElementById("ch");
+      select.value = "1";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await waitFor(directPage, 'window.TERM03_CURRENT_UNIT === 1', 'switching back reuses the already loaded Term 03 unit');
     await directPage.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     await waitFor(directPage, 'window.TERM03_DEDUP_APPLIED === true && !document.documentElement.classList.contains("route-boot") && document.querySelector(".term-welcome")', 'fresh Term 03 route survives a hard refresh');
-    await waitFor(directPage, 'window.TERM03_SEMANTICS_READY === true', 'fresh Term 03 refresh restores the complete semantic layer');
+    await waitFor(directPage, 'window.TERM03_UNIT_SEMANTICS_READY === true', 'fresh Term 03 refresh restores the selected unit semantic layer');
     freshDedupAudit = await directPage.evaluate(() => window.TERM03_DEDUP_AUDIT);
-    if (freshDedupAudit.missingSemantics.length) throw new Error('Term 03 semantic dependencies disappeared after refresh: ' + JSON.stringify(freshDedupAudit.missingSemantics));
+    if (freshDedupAudit.missingSemantics.length > 169) throw new Error('Term 03 unit audit contains more missing semantic records than the complete planned set: ' + JSON.stringify(freshDedupAudit.missingSemantics));
     await directPage.close();
 
     // Simulate a browser without DecompressionStream and verify the original
@@ -231,7 +258,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
     if (!directRouteState.boot && !(directRouteState.requestedRoute && directRouteState.contentReady)) {
       throw new Error('A direct deep link exposed the static portal before the requested route was ready: ' + JSON.stringify(directRouteState));
     }
-    await waitFor(page, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800 && window.getLoadedTermNumbers().includes(3)', 'direct Term 03 deep link loads the full deduplicated vocabulary');
+    await waitFor(page, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 0 && window.TERM3_DATA.every(row => Number(row.unit) === 1) && window.TERM03_UNIT_SEMANTICS_READY === true', 'direct Term 03 deep link loads only the requested unit with its meanings');
     await waitFor(page, '!document.documentElement.classList.contains("route-boot") && location.hash === "#/term/3/fa/chapter/1" && document.querySelector(".term-welcome")', 'deep link reveals its requested page without a portal flash');
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     const refreshRouteState = await page.evaluate(() => ({
@@ -243,15 +270,30 @@ async function waitFor(page, expression, label, timeout = 120000) {
       throw new Error('Refreshing a deep link exposed the portal before the requested route was ready: ' + JSON.stringify(refreshRouteState));
     }
     await waitFor(page, 'window.TERM03_DEDUP_APPLIED === true && !document.documentElement.classList.contains("route-boot") && location.hash === "#/term/3/fa/chapter/1" && document.querySelector(".term-welcome")', 'hard refresh restores the exact Term 03 chapter route');
-    await waitFor(page, 'window.TERM03_SEMANTICS_READY === true', 'Term 03 supplementary semantics load after the first route render');
-    const semanticBatchRequests = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => /term03-additional-semantics-(?:bundle|\d+)\.js(?:\?|$)/.test(entry.name)).map(entry => entry.name));
-    if (semanticBatchRequests.length !== 1 || !semanticBatchRequests[0].includes('term03-additional-semantics-bundle.js')) {
-      throw new Error('Term 03 semantic enrichment must use exactly one bundled request; got ' + semanticBatchRequests.length);
+    await waitFor(page, 'window.TERM03_UNIT_SEMANTICS_READY === true && window.TERM03_SEMANTICS_READY !== true', 'Term 03 chapter meanings load with the selected unit only');
+    const deepRouteSemanticState = await page.evaluate(() => ({
+      loadedUnits: window.TERM03_LOADED_UNITS || [],
+      plannedCount: window.TERM03_UNIT_MANIFEST.plannedSemanticRecords.length,
+      missingCount: window.TERM03_DEDUP_AUDIT.missingSemantics.length,
+      missingLoadedRows: window.TERM3_DATA.filter(row => window.TERM03_UNIT_MANIFEST.plannedSemanticRecords.includes(row.fa) &&
+        (!window.PERSIAN_SEMANTICS[row.fa] || !window.PERSIAN_SEMANTICS[row.fa].faMeaning ||
+         !window.PERSIAN_SEMANTICS[row.fa].enMeaning || !window.PERSIAN_SEMANTICS[row.fa].arMeaning)).map(row => row.fa),
+      pending: window.TERM03_SEMANTICS_PENDING,
+      globalReady: window.TERM03_SEMANTICS_READY
+    }));
+    if (deepRouteSemanticState.loadedUnits.join(',') !== '1' || !deepRouteSemanticState.pending || deepRouteSemanticState.globalReady ||
+        deepRouteSemanticState.missingCount <= 0 || deepRouteSemanticState.missingCount >= deepRouteSemanticState.plannedCount ||
+        deepRouteSemanticState.missingLoadedRows.length) {
+      throw new Error('Term 03 direct chapter must include all of its own meanings while leaving other units unloaded: ' + JSON.stringify(deepRouteSemanticState));
     }
-    console.log('PASS: 46 supplementary semantic batches are delivered in one lazy request');
+    const semanticBatchRequests = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => /term03-additional-semantics-(?:bundle|\\d+)\\.js(?:\\?|$)/.test(entry.name)).map(entry => entry.name));
+    if (semanticBatchRequests.length !== 0) {
+      throw new Error('A chapter route must not fetch the global Term 03 semantic bundle; got ' + semanticBatchRequests.length + ' requests');
+    }
+    console.log('PASS: direct Term 03 chapter includes its trilingual meanings without downloading other units');
     const dedupAudit = await page.evaluate(() => window.TERM03_DEDUP_AUDIT);
-    if (!dedupAudit || dedupAudit.expectedAfter !== dedupAudit.after || dedupAudit.after !== dedupAudit.actualBefore - dedupAudit.approvedMerges - dedupAudit.decisionMerges || dedupAudit.missing.length || dedupAudit.duplicateIds.length || dedupAudit.duplicateHeadwordPos.length || dedupAudit.missingSemantics.length || dedupAudit.sourceLoss.length) {
-      throw new Error('Term 03 deduplication audit is inconsistent: ' + JSON.stringify(dedupAudit));
+    if (!dedupAudit || dedupAudit.expectedAfter !== dedupAudit.after || dedupAudit.after !== dedupAudit.actualBefore - dedupAudit.approvedMerges - dedupAudit.decisionMerges || dedupAudit.missing.length || dedupAudit.duplicateIds.length || dedupAudit.duplicateHeadwordPos.length || dedupAudit.sourceLoss.length) {
+      throw new Error('Term 03 unit deduplication audit is inconsistent: ' + JSON.stringify(dedupAudit));
     }
     if (dedupAuditErrors.length) throw new Error('Term 03 deduplication emitted an audit error: ' + dedupAuditErrors.join(' | '));
     console.log('PASS: Term 03 dedup audit reconciles against the live pre-merge dataset (' + dedupAudit.actualBefore + ' → ' + dedupAudit.after + ')');
@@ -716,6 +758,24 @@ async function waitFor(page, expression, label, timeout = 120000) {
       throw new Error('Term 03 saved progress was not migrated to the canonical ID: ' + JSON.stringify(migration));
     }
     console.log('PASS: legacy Term 03 completion IDs migrate to canonical merged IDs without losing progress');
+
+    const cleanupContext = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+    const cleanupPage = await cleanupContext.newPage();
+    await cleanupPage.addInitScript(() => {
+      localStorage.setItem('persian_done_v1', JSON.stringify(['3|4|KH3-04|اختراع', '3|17|FA3-17|اختراع']));
+      localStorage.setItem('term03_dedup_migration_v1', '1');
+    });
+    await cleanupPage.goto(target + '#/term/3/fa/chapter/1', { waitUntil: 'load', timeout: 120000 });
+    await waitFor(cleanupPage, 'window.TERM03_DEDUP_APPLIED === true', 'Term 03 progress cleanup runs even when canonical completion already exists');
+    const cleanedProgress = await cleanupPage.evaluate(() => ({
+      audit: window.TERM03_DEDUP_AUDIT,
+      done: JSON.parse(localStorage.getItem('persian_done_v1') || '[]')
+    }));
+    await cleanupContext.close();
+    if (!cleanedProgress.audit.progressMigrated || !cleanedProgress.done.includes('3|17|FA3-17|اختراع') || cleanedProgress.done.includes('3|4|KH3-04|اختراع')) {
+      throw new Error('A stale legacy ID must be removed and persisted even when its canonical ID was already complete: ' + JSON.stringify(cleanedProgress));
+    }
+    console.log('PASS: stale legacy completion IDs are removed even when the canonical card was already memorised');
 
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
     console.log('All lazy-loading browser smoke tests passed.');

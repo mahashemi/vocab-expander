@@ -158,7 +158,7 @@
  if(typeof originalHome!=="function") throw new Error("The study-list renderer was not exposed by the app bootstrap.");
  window.home=function(){originalHome();const title=activeTerm===1?"Term One":activeTerm===2?"Term Two":"Term Three · Persian";
   const description=activeTerm===3?"Farsi Umumi, Khwandan, Newestan and Shunidan are brought together here. Each Farsi Umumi chapter includes a learning summary, linked lesson vocabulary, and dedicated writing and speaking practice.":activeTerm===2?"Term 02 includes vocabulary and grammar from all 60 source lessons, chapter summaries, writing and speaking practice.":"Term 01 is being built from its Farsi Umumi, Khwandan, Newestan and Shunidan source lessons.";
-  const codes=activeTerm===3?["FA3","KH3","N3","SH3"]:activeTerm===2?["FA2","KH2","N2","SH2"]:[],sourceCounts=codes.map(code=>({code,count:all().filter(x=>x.bk===activeTerm&&(x.sources||[x.source]).some(src=>String(src||"").startsWith(code+"-"))).length}));
+  const codes=activeTerm===3?["FA3","KH3","N3","SH3"]:activeTerm===2?["FA2","KH2","N2","SH2"]:[],sourceCounts=codes.map(code=>({code,count:activeTerm===3&&window.TERM3_SOURCE_COUNTS?Number(window.TERM3_SOURCE_COUNTS[code])||0:all().filter(x=>x.bk===activeTerm&&(x.sources||[x.source]).some(src=>String(src||"").startsWith(code+"-"))).length}));
   const sourceLine=sourceCounts.length?'<div class="source-coverage">'+sourceCounts.map(x=>'<span><b>'+x.code+'</b><small>'+x.count+' words</small></span>').join("")+'</div>':"";
   v.insertAdjacentHTML("afterbegin",'<section class="term-welcome"><h2>'+title+'</h2><p>'+description+'</p>'+sourceLine+'</section>');
  };
@@ -214,12 +214,17 @@
   const term=Number(m[1]),routeName=m[2],nextTab=routeTabs[routeName],kind=m[3],value=m[4]?decodeURIComponent(m[4]):null;
   applyingRoute=true;
   try{
-   await window.ensureTermLoaded(term);
+   if(term===3&&kind==="chapter"&&value&&["fa","study","flashcards","quiz"].includes(routeName)&&typeof window.ensureTerm03UnitLoaded==="function"){
+    await window.ensureTerm03UnitLoaded(Number(value));
+   }else{
+    await window.ensureTermLoaded(term);
+   }
    if(routeName==="khulasa")await window.ensureFeatureLoaded(term,"khulasa");
    if(routeName==="sukhanrani")await window.ensureFeatureLoaded(term,"speeches");
    if(routeName==="newestan")await window.ensureFeatureLoaded(term,"essays");
   }catch(error){if(request===routeRequest){applyingRoute=false;document.documentElement.classList.remove("route-boot");}console.error(error);return}
   if(request!==routeRequest)return;
+  if(term===3&&kind==="chapter"&&value)window.TERM03_CURRENT_UNIT=Number(value);
   activeTerm=term;bkSel.value=String(term);fillCh();
   if(routeName==="newestan")window.__vocabRouteLesson=Math.max(1,Math.min(10,Number(value)||1));else window.__vocabRouteLesson=null;
   if(routeName==="sukhanrani")speechCh=Number(value)|| (term===2?1:20);
@@ -230,7 +235,7 @@
   $id("termNav").hidden=false;$id("activeTermTitle").textContent="TERM 0"+term+(term===3?" · PERSIAN":"");
   document.querySelectorAll('#termTabs [data-t="essays"]').forEach(x=>x.hidden=false);document.querySelectorAll('#termTabs [data-t="speeches"],#termTabs [data-t="khulasa"]').forEach(x=>x.hidden=!(term===2||term===3));
   tab=nextTab;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===tab));
-  bkSel.hidden=true;chSel.hidden=![ "cards","quiz","khulasa"].includes(tab);
+  bkSel.hidden=true;chSel.hidden=!(["cards","quiz","khulasa"].includes(tab)||(tab==="home"&&term===3&&window.TERM03_UNIT_CHUNK_MODE===true));
   deck=[];idx=0;flip=false;render();applyingRoute=false;
  }
  window.render=function(){
@@ -252,7 +257,7 @@
    // A timer is reliable in headless/background tabs where idle/rAF callbacks may be throttled.
    window.setTimeout(enrich,50);
   }
-  if(activeTerm===3&&tab!=="portal"&&!window.TERM03_SEMANTICS_READY&&window.ensureTerm03Semantics&&!term03SemanticsScheduled){
+  if(activeTerm===3&&tab!=="portal"&&!window.TERM03_SEMANTICS_READY&&!window.TERM03_UNIT_SEMANTICS_READY&&window.ensureTerm03Semantics&&!term03SemanticsScheduled){
    term03SemanticsScheduled=true;
    const enrich=()=>{term03SemanticsScheduled=false;window.ensureTerm03Semantics().catch(error=>console.error("Term 03 semantic enrichment failed",error));};
    if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(enrich,{timeout:1800});
@@ -277,10 +282,10 @@
    else if(["khulasa","speeches","essays"].includes(t)&&activeTerm)await window.ensureFeatureLoaded(activeTerm,t==="essays"?"essays":t);
   }catch(error){const status=$id("globalSearchMeta");if(status)status.textContent="This learning section could not be loaded. Please retry.";console.error(error);return}
   if(request!==tabRequest)return;
-  tab=t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));bkSel.hidden=true;chSel.hidden=![ "cards","quiz","khulasa"].includes(t);deck=[];idx=0;flip=false;render()
+  tab=t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));bkSel.hidden=true;chSel.hidden=!(["cards","quiz","khulasa"].includes(t)||(t==="home"&&activeTerm===3&&window.TERM03_UNIT_CHUNK_MODE===true));deck=[];idx=0;flip=false;render()
  };
  document.addEventListener("change",e=>{if(e.target&&["newestanLesson","speechChapter","khulasaChapter","ch"].includes(e.target.id))syncRoute()});
  window.addEventListener("hashchange",applyRoute);
  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>gotoTab(b.dataset.t));
- $id("backTerms").onclick=back;chSel.onchange=()=>{deck=[];idx=0;flip=false;render()};bkSel.hidden=true;chSel.hidden=true;$id("termNav").hidden=true;if(location.hash&&location.hash!=="#")applyRoute();else{render();updateStats()}
+ $id("backTerms").onclick=back;chSel.onchange=async()=>{if(activeTerm===3&&chSel.value!=="all"&&window.ensureTerm03UnitLoaded){await window.ensureTerm03UnitLoaded(Number(chSel.value));window.TERM03_CURRENT_UNIT=Number(chSel.value)}else if(activeTerm===3&&chSel.value==="all"&&window.ensureTermLoaded)await window.ensureTermLoaded(3);deck=[];idx=0;flip=false;render()};bkSel.hidden=true;chSel.hidden=true;$id("termNav").hidden=true;if(location.hash&&location.hash!=="#")applyRoute();else{render();updateStats()}
 })();

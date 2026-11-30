@@ -7,7 +7,8 @@ const path = require("node:path");
 const zlib = require("node:zlib");
 const { writeSemanticUnitBundles } = require("./build-term03-unit-semantic-bundles.cjs");
 
-const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "term03-semantic-unit-test-"));
+const outputDir = process.argv[2] ? path.resolve(process.argv[2]) : fs.mkdtempSync(path.join(os.tmpdir(), "term03-semantic-unit-test-"));
+const removeOutputAfterTest = !process.argv[2];
 try {
   const result = writeSemanticUnitBundles(outputDir);
   const manifest = JSON.parse(fs.readFileSync(path.join(outputDir, "term03-semantic-unit-manifest.json"), "utf8"));
@@ -50,5 +51,5 @@ try {
   assert.ok(manifest.units.every(unit => unit.gzipBytes < result.fullGzipBytes / 2));
   console.log("PASS: " + manifest.units.length + " Term 03 unit bundles reconstruct all " + manifest.totalRows + " cards and every available row-level trilingual meaning; " + manifest.plannedSemanticRecords.length + " planned semantic records are complete.");
 } finally {
-  fs.rmSync(outputDir, { recursive: true, force: true });
+  if (removeOutputAfterTest) fs.rmSync(outputDir, { recursive: true, force: true });
 }
