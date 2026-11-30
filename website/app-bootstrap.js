@@ -1287,10 +1287,10 @@ function ensureVocabularyModal(scope){
  if(!modal){
   modal=document.createElement('div');modal.id='sharedVocabModal';modal.className='kh-word-modal';modal.hidden=true;
   modal.setAttribute('aria-hidden','true');modal.setAttribute('aria-modal','true');modal.setAttribute('role','dialog');modal.setAttribute('aria-label','Vocabulary flashcard');
-  modal.innerHTML='<div class="kh-word-dialog"><button type="button" class="kh-word-close" data-vocab-close aria-label="Close">×</button><div class="mut">TRILINGUAL VOCABULARY CARD</div><div id="sharedVocabCard" class="kh-word-card"></div><div class="kh-word-actions"><button type="button" class="pri" id="sharedVocabFlip">Flip card</button><button type="button" data-vocab-close>Close</button></div></div>';
+  modal.innerHTML='<div class="kh-word-dialog"><button type="button" class="kh-word-close" data-vocab-close aria-label="Close">×</button><div class="mut">TRILINGUAL VOCABULARY CARD</div><div id="sharedVocabCard" class="kh-word-card"></div><div class="kh-word-actions" id="sharedVocabSearchNav" hidden><button type="button" id="sharedVocabPrev">← Previous result</button><span id="sharedVocabPosition" class="mut"></span><button type="button" id="sharedVocabNext">Next result →</button></div><div class="kh-word-actions"><button type="button" class="pri" id="sharedVocabFlip">Flip card</button><button type="button" data-vocab-close>Close</button></div></div>';
   document.body.append(modal);
  }
- let current=null,revealed=false,returnFocus=null,previousOverflow='';
+ let current=null,revealed=false,returnFocus=null,previousOverflow='',searchNavigation=null;
  const card=modal.querySelector('#sharedVocabCard'),flip=modal.querySelector('#sharedVocabFlip'),closeButton=modal.querySelector('.kh-word-close');
  const render=()=>{
   if(!current)return;
@@ -1305,21 +1305,44 @@ function ensureVocabularyModal(scope){
    if(current.xf){const ex=document.createElement('div');ex.className='ex';const fa=document.createElement('div');fa.className='fa';fa.textContent=current.xf;const tr=document.createElement('div');tr.className='tr';tr.textContent=current.xt||'';const en=document.createElement('div');en.textContent=current.xe||'';ex.append(fa,tr,en);card.append(ex)}
   }else{const fa=document.createElement('div');fa.className='fa';fa.textContent=current.fa;const hint=document.createElement('div');hint.className='mut';hint.textContent='Tap Flip to reveal Persian, English and Arabic meanings with an example.';card.append(fa,hint)}
   flip.textContent=revealed?'Show front':'Flip · Reveal meaning';
+  const nav=modal.querySelector('#sharedVocabSearchNav');
+  if(nav){
+   nav.hidden=!searchNavigation;
+   if(searchNavigation){
+    const index=Math.max(0,Math.min(searchNavigation.items.length-1,Number(searchNavigation.index)||0));
+    searchNavigation.index=index;
+    modal.querySelector('#sharedVocabPosition').textContent=(index+1)+' / '+searchNavigation.items.length;
+    modal.querySelector('#sharedVocabPrev').disabled=index<=0;
+    modal.querySelector('#sharedVocabNext').disabled=index>=searchNavigation.items.length-1;
+   }
+  }
  };
  const close=()=>{
   if(modal.hidden)return;
   modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.style.overflow=previousOverflow;
   if(returnFocus&&returnFocus.isConnected)returnFocus.focus();
  };
- window.openSharedVocabularyCard=(id,trigger,rowOverride,openRevealed=false)=>{
+ window.openSharedVocabularyCard=(id,trigger,rowOverride,openRevealed=false,navigation=null)=>{
   current=rowOverride&&String(rowOverride.id)===String(id)?rowOverride:(all().find(i=>String(i.id)===String(id))||null);if(!current)return false;
-  returnFocus=trigger||document.activeElement;previousOverflow=document.body.style.overflow;revealed=Boolean(openRevealed);render();
+  returnFocus=trigger||document.activeElement;previousOverflow=document.body.style.overflow;revealed=Boolean(openRevealed);
+  searchNavigation=navigation&&Array.isArray(navigation.items)?navigation:null;render();
   modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';closeButton.focus();
   return true;
  };
  scope.querySelectorAll('[data-vocab-id]').forEach(btn=>btn.addEventListener('click',()=>window.openSharedVocabularyCard(btn.dataset.vocabId,btn)));
  modal.onclick=e=>{if(e.target===modal||(e.target.closest&&e.target.closest('[data-vocab-close]')))close()};
  flip.onclick=()=>{revealed=!revealed;render()};
+ const moveSearchResult=delta=>{
+  if(!searchNavigation)return;
+  const next=Number(searchNavigation.index)+delta;
+  if(next<0||next>=searchNavigation.items.length)return;
+  searchNavigation.index=next;
+  const row=searchNavigation.items[next];current=row&&row.record||null;
+  if(!current)return;
+  revealed=true;render();
+ };
+ modal.querySelector('#sharedVocabPrev').onclick=()=>moveSearchResult(-1);
+ modal.querySelector('#sharedVocabNext').onclick=()=>moveSearchResult(1);
  if(window.__sharedVocabEsc)document.removeEventListener('keydown',window.__sharedVocabEsc);
  window.__sharedVocabEsc=e=>{
   if(modal.hidden)return;
