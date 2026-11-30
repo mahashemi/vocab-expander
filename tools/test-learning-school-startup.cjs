@@ -271,6 +271,22 @@ async function waitFor(page, expression, label, timeout = 60000) {
               promptVersion: 1
             });
           }
+          // A latest correct Imla event suppresses the higher-priority spelling
+          // branch so this scenario isolates the seeded meaning/Skip-gram gap.
+          events.push({
+            itemId,
+            legacyId: row.id,
+            modeId: 'imla',
+            occurredAt: new Date(now + 1000 + events.length).toISOString(),
+            correct: true,
+            response: row.fa,
+            errorTypes: [],
+            errorPositions: [],
+            errorDetails: [],
+            hintsUsed: 0,
+            elapsedMs: 900,
+            promptVersion: 1
+          });
         }
         if (!events.length) throw new Error('No source-backed rows are eligible for ' + modeId);
         localStorage.setItem('vocab_learning_attempts_v1', JSON.stringify(events));
