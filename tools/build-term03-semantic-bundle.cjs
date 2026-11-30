@@ -8,6 +8,7 @@ const zlib = require("node:zlib");
 const root = path.resolve(__dirname, "..");
 const website = path.join(root, "website");
 const files = [
+  "term03-core-semantics.js",
   "semantic-meanings.js",
   "term01-semantic-additions.js",
   "term02-additional-semantics-01.js",
