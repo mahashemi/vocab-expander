@@ -113,7 +113,30 @@ async function waitFor(page, expression, label, timeout = 120000) {
     freshDedupAudit = await directPage.evaluate(() => window.TERM03_DEDUP_AUDIT);
     if (freshDedupAudit.missingSemantics.length) throw new Error('Term 03 semantic dependencies disappeared after refresh: ' + JSON.stringify(freshDedupAudit.missingSemantics));
     await directPage.close();
+
+    // Simulate a browser without DecompressionStream and verify the original
+    // ordered JavaScript sources remain a complete compatibility fallback.
+    const fallbackPage = await context.newPage();
+    fallbackPage.on('pageerror', error => pageErrors.push(String(error)));
+    await fallbackPage.addInitScript(() => {
+      Object.defineProperty(window, 'DecompressionStream', { configurable: true, value: undefined });
+    });
+    await fallbackPage.goto(routeUrl('#/term/3/fa/chapter/1', { 'route-test': 'legacy-fallback' }), { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await waitFor(fallbackPage, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800', 'older-browser Term 03 source fallback loads the complete vocabulary');
+    const fallbackDelivery = await fallbackPage.evaluate(() => {
+      const names = performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname);
+      return {
+        data: names.some(name => name.endsWith('/term03-data.js')),
+        additions: names.some(name => name.endsWith('/term03-lexicon-additions.js')),
+        compressed: names.some(name => name.endsWith('/term03-core-data.json.gz'))
+      };
+    });
+    if (!fallbackDelivery.data || !fallbackDelivery.additions || fallbackDelivery.compressed) {
+      throw new Error('Browsers without DecompressionStream must use both canonical legacy sources: ' + JSON.stringify(fallbackDelivery));
+    }
+    await fallbackPage.close();
     console.log('PASS: fresh Term 03 deep link and hard refresh retain complete trilingual dedup semantics');
+    console.log('PASS: older browsers fall back to the original Term 03 data and lexicon scripts');
 
     await page.goto(target + '#/term/1/fa', { waitUntil: 'load', timeout: 120000 });
     await waitFor(page, 'window.getLoadedTermNumbers().includes(1) && Array.isArray(window.TERM1_DATA) && window.TERM1_DATA.length > 0', 'Term 01 active core data loads');
