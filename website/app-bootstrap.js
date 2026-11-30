@@ -1444,6 +1444,6 @@ document.addEventListener("keydown",handleFlashcardShortcut);
 // Expose the study-list renderer explicitly for the portal/router script.
 window.home = home;
 document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>gotoTab(b.dataset.t));
-chSel.onchange=async()=>{if(bkSel.value==="3"&&chSel.value!=="all"&&window.ensureTerm03UnitLoaded)await window.ensureTerm03UnitLoaded(Number(chSel.value));else if(bkSel.value==="3"&&chSel.value==="all"&&window.ensureTermLoaded)await window.ensureTermLoaded(3);deck=[];idx=0;flip=false;render()};
+chSel.onchange=()=>{deck=[];idx=0;flip=false;render()};
 bkSel.onchange=()=>{fillCh();deck=[];idx=0;flip=false;render()};
 bkSel.hidden=chSel.hidden=true;fillBk();render();

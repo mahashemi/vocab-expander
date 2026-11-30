@@ -281,10 +281,10 @@
    else if(["khulasa","speeches","essays"].includes(t)&&activeTerm)await window.ensureFeatureLoaded(activeTerm,t==="essays"?"essays":t);
   }catch(error){const status=$id("globalSearchMeta");if(status)status.textContent="This learning section could not be loaded. Please retry.";console.error(error);return}
   if(request!==tabRequest)return;
-  tab=t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));bkSel.hidden=true;chSel.hidden=![ "cards","quiz","khulasa"].includes(t);deck=[];idx=0;flip=false;render()
+  tab=t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));bkSel.hidden=true;chSel.hidden=!(["cards","quiz","khulasa"].includes(t)||(t==="home"&&activeTerm===3&&window.TERM03_UNIT_CHUNK_MODE===true));deck=[];idx=0;flip=false;render()
  };
  document.addEventListener("change",e=>{if(e.target&&["newestanLesson","speechChapter","khulasaChapter","ch"].includes(e.target.id))syncRoute()});
  window.addEventListener("hashchange",applyRoute);
  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>gotoTab(b.dataset.t));
- $id("backTerms").onclick=back;chSel.onchange=()=>{deck=[];idx=0;flip=false;render()};bkSel.hidden=true;chSel.hidden=true;$id("termNav").hidden=true;if(location.hash&&location.hash!=="#")applyRoute();else{render();updateStats()}
+ $id("backTerms").onclick=back;chSel.onchange=async()=>{if(activeTerm===3&&chSel.value!=="all"&&window.ensureTerm03UnitLoaded){await window.ensureTerm03UnitLoaded(Number(chSel.value));window.TERM03_CURRENT_UNIT=Number(chSel.value)}else if(activeTerm===3&&chSel.value==="all"&&window.ensureTermLoaded)await window.ensureTermLoaded(3);deck=[];idx=0;flip=false;render()};bkSel.hidden=true;chSel.hidden=true;$id("termNav").hidden=true;if(location.hash&&location.hash!=="#")applyRoute();else{render();updateStats()}
 })();

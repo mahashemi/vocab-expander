@@ -744,6 +744,23 @@ async function waitFor(page, expression, label, timeout = 120000) {
     }
     console.log('PASS: legacy Term 03 completion IDs migrate to canonical merged IDs without losing progress');
 
+    const cleanupContext = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+    const cleanupPage = await cleanupContext.newPage();
+    await cleanupPage.addInitScript(() => {
+      localStorage.setItem('persian_done_v1', JSON.stringify(['3|4|KH3-04|اختراع', '3|17|FA3-17|اختراع']));
+    });
+    await cleanupPage.goto(target + '#/term/3/fa/chapter/1', { waitUntil: 'load', timeout: 120000 });
+    await waitFor(cleanupPage, 'window.TERM03_DEDUP_APPLIED === true', 'Term 03 progress cleanup runs even when canonical completion already exists');
+    const cleanedProgress = await cleanupPage.evaluate(() => ({
+      audit: window.TERM03_DEDUP_AUDIT,
+      done: JSON.parse(localStorage.getItem('persian_done_v1') || '[]')
+    }));
+    await cleanupContext.close();
+    if (!cleanedProgress.audit.progressMigrated || !cleanedProgress.done.includes('3|17|FA3-17|اختراع') || cleanedProgress.done.includes('3|4|KH3-04|اختراع')) {
+      throw new Error('A stale legacy ID must be removed and persisted even when its canonical ID was already complete: ' + JSON.stringify(cleanedProgress));
+    }
+    console.log('PASS: stale legacy completion IDs are removed even when the canonical card was already memorised');
+
     if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
     console.log('All lazy-loading browser smoke tests passed.');
   } finally {

@@ -197,7 +197,7 @@
         for (const [legacy, targets] of idTargets) {
           if (!done.has(legacy)) continue;
           for (const target of targets) if (!done.has(target)) { done.add(target); progressMigrated = true; }
-          if (!live.has(legacy)) done.delete(legacy);
+          if (!live.has(legacy) && done.delete(legacy)) progressMigrated = true;
         }
         if (progressMigrated) localStorage.setItem("persian_done_v1", JSON.stringify([...done]));
         localStorage.setItem(marker, "1");
