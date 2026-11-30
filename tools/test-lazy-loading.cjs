@@ -69,14 +69,24 @@ async function waitFor(page, expression, label, timeout = 120000) {
       throw new Error('Fresh Term 03 deep link exposed the portal before its requested route was ready: ' + JSON.stringify(freshRouteState));
     }
     await waitFor(directPage, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800', 'fresh Term 03 deep link loads independently of prior term navigation');
-    const compressedCoreDelivery = await directPage.evaluate(() => ({
-      request: performance.getEntriesByType("resource").some(entry => new URL(entry.name).pathname.endsWith("/term03-core-data.json.gz")),
-      legacyRequests: performance.getEntriesByType("resource")
-        .filter(entry => /\/(?:term03-data|term03-lexicon-additions)\.js$/.test(new URL(entry.name).pathname))
-        .map(entry => new URL(entry.name).pathname)
-    }));
-    if (!compressedCoreDelivery.request || compressedCoreDelivery.legacyRequests.length) {
-      throw new Error("Modern Term 03 routes should use the generated gzip core asset, not the legacy data scripts: " + JSON.stringify(compressedCoreDelivery));
+    await waitFor(directPage, 'window.TERM03_DEDUP_AUDIT && window.TERM03_DEDUP_AUDIT.after === window.TERM3_DATA.length && window.TERM03_DEDUP_AUDIT.expectedAfter === window.TERM3_DATA.length', 'precomputed Term 03 snapshot restores its complete dedup audit');
+    const compressedCoreDelivery = await directPage.evaluate(() => {
+      const names = performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname);
+      const coreScripts = [
+        "term03-data.js","term03-lexicon-additions.js","term03-matn-verbs.js","term03-source-audit.js",
+        "term03-core-semantics.js","term03-page1-additions.js","term03-fa3-reviewed-additions.js",
+        "term03-fa3-reading-additions.js","term03-fa3-reading-additions-02.js","term03-fa3-reading-additions-03.js",
+        "term03-fa3-reading-additions-04.js","term03-fa3-reading-additions-05.js","term03-fa3-reading-additions-06.js",
+        "term03-kh3-n3-additions-01.js","term03-chapter-mapping.js","term03-dedup.js"
+      ];
+      return {
+        request: names.some(name => name.endsWith("/term03-final-data.json.gz")),
+        oldCompressed: names.some(name => name.endsWith("/term03-core-data.json.gz")),
+        legacyRequests: names.filter(name => coreScripts.some(file => name.endsWith("/" + file)))
+      };
+    });
+    if (!compressedCoreDelivery.request || compressedCoreDelivery.oldCompressed || compressedCoreDelivery.legacyRequests.length) {
+      throw new Error("Modern Term 03 routes should use one precomputed final-data asset and skip all core source scripts: " + JSON.stringify(compressedCoreDelivery));
     }
     const freshTermIsolation = await directPage.evaluate(() => ({ term1: typeof window.TERM1_DATA, term2: typeof window.TERM2_DATA }));
     if (freshTermIsolation.term1 !== 'undefined' || freshTermIsolation.term2 !== 'undefined') throw new Error('A direct Term 03 route downloaded unrelated Term 01/02 data: ' + JSON.stringify(freshTermIsolation));
@@ -125,14 +135,23 @@ async function waitFor(page, expression, label, timeout = 120000) {
     await waitFor(fallbackPage, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800', 'older-browser Term 03 source fallback loads the complete vocabulary');
     const fallbackDelivery = await fallbackPage.evaluate(() => {
       const names = performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname);
+      const coreScripts = [
+        'term03-matn-verbs.js','term03-source-audit.js','term03-core-semantics.js','term03-page1-additions.js',
+        'term03-fa3-reviewed-additions.js','term03-fa3-reading-additions.js','term03-fa3-reading-additions-02.js',
+        'term03-fa3-reading-additions-03.js','term03-fa3-reading-additions-04.js','term03-fa3-reading-additions-05.js',
+        'term03-fa3-reading-additions-06.js','term03-kh3-n3-additions-01.js','term03-chapter-mapping.js','term03-dedup.js'
+      ];
       return {
         data: names.some(name => name.endsWith('/term03-data.js')),
         additions: names.some(name => name.endsWith('/term03-lexicon-additions.js')),
-        compressed: names.some(name => name.endsWith('/term03-core-data.json.gz'))
+        coreScripts: coreScripts.filter(file => !names.some(name => name.endsWith('/' + file))),
+        compressedFinal: names.some(name => name.endsWith('/term03-final-data.json.gz')),
+        compressedCore: names.some(name => name.endsWith('/term03-core-data.json.gz'))
       };
     });
-    if (!fallbackDelivery.data || !fallbackDelivery.additions || fallbackDelivery.compressed) {
-      throw new Error('Browsers without DecompressionStream must use both canonical legacy sources: ' + JSON.stringify(fallbackDelivery));
+    if (!fallbackDelivery.data || !fallbackDelivery.additions || fallbackDelivery.coreScripts.length ||
+        fallbackDelivery.compressedFinal || fallbackDelivery.compressedCore) {
+      throw new Error('Browsers without DecompressionStream must load the complete ordered legacy Term 03 core pipeline: ' + JSON.stringify(fallbackDelivery));
     }
     await fallbackPage.close();
     console.log('PASS: fresh Term 03 deep link and hard refresh retain complete trilingual dedup semantics');
