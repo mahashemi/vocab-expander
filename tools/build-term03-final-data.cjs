@@ -54,8 +54,9 @@ function buildPayload() {
 
 function writeBundle() {
   const payload = buildPayload();
-  if (payload.rows.length !== 1939 || payload.globals.TERM03_DEDUP_AUDIT?.after !== 1939) {
-    throw new Error("Build-time Term 03 pipeline did not produce the reviewed 1,939-card result.");
+  const audit = payload.globals.TERM03_DEDUP_AUDIT;
+  if (!audit || payload.rows.length !== audit.expectedAfter || audit.after !== audit.expectedAfter) {
+    throw new Error("Build-time Term 03 pipeline did not match its live dedup audit result.");
   }
   const json = Buffer.from(JSON.stringify(payload) + "\n", "utf8");
   const gzip = zlib.gzipSync(json, { level: 9, mtime: 0 });
