@@ -70,10 +70,27 @@ function writeSemanticUnitBundles(outputDir = fs.mkdtempSync(path.join(os.tmpdir
     largestUnitGzipBytes = Math.max(largestUnitGzipBytes, gzip.length);
     units.push({ unit, count: entries.length, meaningCount: Object.keys(unitSemantics).length, jsonBytes: json.length, gzipBytes: gzip.length, file });
   }
+  const sourceCounts = Object.fromEntries(["FA3", "KH3", "N3", "SH3"].map(prefix => [
+    prefix,
+    payload.rows.filter(row => (row.sources || [row.source]).some(source => String(source || "").startsWith(prefix + "-"))).length
+  ]));
+  const canonicalIds = payload.rows.map(row => row.id);
+  const legacyIdTargets = {};
+  for (const row of payload.rows) {
+    const legacyIds = Array.isArray(row._term03LegacyIds) && row._term03LegacyIds.length
+      ? row._term03LegacyIds
+      : ["3|" + row.unit + "|" + row.source + "|" + row.fa];
+    for (const legacyId of legacyIds) {
+      if (!legacyIdTargets[legacyId]) legacyIdTargets[legacyId] = [];
+      if (!legacyIdTargets[legacyId].includes(row.id)) legacyIdTargets[legacyId].push(row.id);
+    }
+  }
   const manifest = {
     version: 1,
     totalRows: payload.rows.length,
     units,
+    sourceCounts,
+    progressMigration: { canonicalIds, legacyIdTargets },
     globals: payload.globals,
     plannedSemanticRecords
   };
