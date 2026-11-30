@@ -65,6 +65,10 @@ async function waitFor(page, expression, label, timeout = 120000) {
       requestedRoute: location.hash === '#/term/3/fa/chapter/1',
       contentReady: !!document.querySelector('.term-welcome')
     }));
+    if (!freshRouteState.boot && !(freshRouteState.requestedRoute && freshRouteState.contentReady)) {
+      throw new Error('Fresh Term 03 deep link exposed the portal before its requested route was ready: ' + JSON.stringify(freshRouteState));
+    }
+    await waitFor(directPage, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800', 'fresh Term 03 deep link loads independently of prior term navigation');
     const compressedCoreDelivery = await directPage.evaluate(() => ({
       request: performance.getEntriesByType("resource").some(entry => new URL(entry.name).pathname.endsWith("/term03-core-data.json.gz")),
       legacyRequests: performance.getEntriesByType("resource")
@@ -74,10 +78,6 @@ async function waitFor(page, expression, label, timeout = 120000) {
     if (!compressedCoreDelivery.request || compressedCoreDelivery.legacyRequests.length) {
       throw new Error("Modern Term 03 routes should use the generated gzip core asset, not the legacy data scripts: " + JSON.stringify(compressedCoreDelivery));
     }
-    if (!freshRouteState.boot && !(freshRouteState.requestedRoute && freshRouteState.contentReady)) {
-      throw new Error('Fresh Term 03 deep link exposed the portal before its requested route was ready: ' + JSON.stringify(freshRouteState));
-    }
-    await waitFor(directPage, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800', 'fresh Term 03 deep link loads independently of prior term navigation');
     const freshTermIsolation = await directPage.evaluate(() => ({ term1: typeof window.TERM1_DATA, term2: typeof window.TERM2_DATA }));
     if (freshTermIsolation.term1 !== 'undefined' || freshTermIsolation.term2 !== 'undefined') throw new Error('A direct Term 03 route downloaded unrelated Term 01/02 data: ' + JSON.stringify(freshTermIsolation));
     await waitFor(directPage, '!document.documentElement.classList.contains("route-boot") && document.querySelector(".term-welcome")', 'fresh Term 03 lesson renders before cross-term enrichment');
