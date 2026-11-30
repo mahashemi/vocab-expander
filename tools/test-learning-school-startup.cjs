@@ -160,6 +160,61 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.locator('#learningNext').click();
     console.log('PASS: Shared spelling mode supports check/feedback/next without scrolling to a separate control row');
 
+    // Exercise recommendation selection and the real Try action with seeded,
+    // source-backed history in each term. Seed only items eligible for both
+    // Imla and Spelling School so the expected recommendation is deterministic.
+    for (const term of [1, 2, 3]) {
+      await page.locator('[data-mode="imla"]').click();
+      await page.locator('#learningTerm').selectOption(String(term));
+      await page.locator('#learningQueue').selectOption('all');
+      const seeded = await page.evaluate((book) => {
+        const rows = (window.LEARNING_SCHOOL_DATA?.rows || []).filter(row =>
+          Number(row.bk) === book &&
+          window.VocabImla?.eligible?.(row, {}) &&
+          window.VocabImlaSchool?.eligible?.(row, {})
+        );
+        if (!rows.length) throw new Error('No source-backed Imla + Spelling School rows for Term ' + book);
+        const now = Date.now();
+        return rows.map((row, index) => ({
+          itemId: window.VocabLearningManifest.identityForRow(row),
+          legacyId: row.id,
+          modeId: 'imla',
+          occurredAt: new Date(now - rows.length + index).toISOString(),
+          correct: false,
+          response: '',
+          errorTypes: ['substitution'],
+          errorPositions: [],
+          errorDetails: [],
+          hintsUsed: 0,
+          elapsedMs: 1000,
+          promptVersion: 1
+        }));
+      }, term);
+      await page.evaluate((events) => {
+        const key = 'vocab_learning_attempts_v1';
+        const prior = JSON.parse(localStorage.getItem(key) || '[]');
+        localStorage.setItem(key, JSON.stringify(prior.concat(events)));
+      }, seeded);
+      await page.locator('#learningQueue').selectOption('weak');
+      await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
+      const recommended = await page.locator('#learningTryRecommended').getAttribute('data-recommended-mode');
+      if (recommended !== 'imla-school') {
+        throw new Error('Term ' + term + ' should recommend Spelling School for seeded substitution errors; got ' + recommended);
+      }
+      await page.locator('#learningAnswer').fill('not-the-answer');
+      await page.locator('#learningCheck').click();
+      await page.waitForFunction(() => {
+        const button = document.querySelector('#learningTryRecommended');
+        return button && !button.disabled;
+      }, null, { timeout: 10000 });
+      await page.locator('#learningTryRecommended').click();
+      await page.waitForFunction(() =>
+        document.querySelector('[data-mode="imla-school"]')?.classList.contains('pri') &&
+        !!document.querySelector('.learning-question #learningAnswer')
+      , null, { timeout: 10000 });
+      console.log('PASS: Term ' + String(term).padStart(2, '0') + ' seeded spelling evidence recommends and opens Spelling School');
+    }
+
     await page.evaluate(() => window.ensureAllTermsLoaded());
     await page.evaluate(() => window.gotoTab('cards'));
     await waitFor(page, '!!document.querySelector(".flashcard-actionbar") && !!document.querySelector(".flashcard-card")', 'Flashcards render the redesigned card and sticky controls');
