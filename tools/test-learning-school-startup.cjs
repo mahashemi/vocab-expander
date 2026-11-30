@@ -160,41 +160,43 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.locator('#learningNext').click();
     console.log('PASS: Shared spelling mode supports check/feedback/next without scrolling to a separate control row');
 
+
     // Exercise recommendation selection and the real Try action with seeded,
-    // source-backed history in each term. Seed only items eligible for both
-    // Imla and Spelling School so the expected recommendation is deterministic.
+    // source-backed history in each term. Reload after seeding so the app's
+    // persisted-history index is rebuilt exactly as it is for a returning learner.
+    const seededCount = await page.evaluate(() => {
+      const rows = (window.LEARNING_SCHOOL_DATA?.rows || []).filter(row =>
+        window.VocabImla?.eligible?.(row, {}) &&
+        window.VocabImlaSchool?.eligible?.(row, {})
+      );
+      if (!rows.length) throw new Error('No source-backed Imla + Spelling School rows were eligible');
+      const now = Date.now();
+      const seeded = rows.map((row, index) => ({
+        itemId: window.VocabLearningManifest.identityForRow(row),
+        legacyId: row.id,
+        modeId: 'imla',
+        occurredAt: new Date(now - rows.length + index).toISOString(),
+        correct: false,
+        response: '',
+        errorTypes: ['substitution'],
+        errorPositions: [],
+        errorDetails: [],
+        hintsUsed: 0,
+        elapsedMs: 1000,
+        promptVersion: 1
+      }));
+      const key = 'vocab_learning_attempts_v1';
+      const prior = JSON.parse(localStorage.getItem(key) || '[]');
+      localStorage.setItem(key, JSON.stringify(prior.concat(seeded)));
+      return seeded.length;
+    });
+    if (seededCount < 100) throw new Error('Expected substantial seeded history across the three terms; got ' + seededCount);
+    await page.reload({ waitUntil: 'load', timeout: 120000 });
+    await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
     for (const term of [1, 2, 3]) {
       await page.locator('[data-mode="imla"]').click();
       await page.locator('#learningTerm').selectOption(String(term));
       await page.locator('#learningQueue').selectOption('all');
-      const seeded = await page.evaluate((book) => {
-        const rows = (window.LEARNING_SCHOOL_DATA?.rows || []).filter(row =>
-          Number(row.bk) === book &&
-          window.VocabImla?.eligible?.(row, {}) &&
-          window.VocabImlaSchool?.eligible?.(row, {})
-        );
-        if (!rows.length) throw new Error('No source-backed Imla + Spelling School rows for Term ' + book);
-        const now = Date.now();
-        return rows.map((row, index) => ({
-          itemId: window.VocabLearningManifest.identityForRow(row),
-          legacyId: row.id,
-          modeId: 'imla',
-          occurredAt: new Date(now - rows.length + index).toISOString(),
-          correct: false,
-          response: '',
-          errorTypes: ['substitution'],
-          errorPositions: [],
-          errorDetails: [],
-          hintsUsed: 0,
-          elapsedMs: 1000,
-          promptVersion: 1
-        }));
-      }, term);
-      await page.evaluate((events) => {
-        const key = 'vocab_learning_attempts_v1';
-        const prior = JSON.parse(localStorage.getItem(key) || '[]');
-        localStorage.setItem(key, JSON.stringify(prior.concat(events)));
-      }, seeded);
       await page.locator('#learningQueue').selectOption('weak');
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
       const recommended = await page.locator('#learningTryRecommended').getAttribute('data-recommended-mode');
