@@ -96,7 +96,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
     const freshTermIsolation = await directPage.evaluate(() => ({ term1: typeof window.TERM1_DATA, term2: typeof window.TERM2_DATA }));
     if (freshTermIsolation.term1 !== 'undefined' || freshTermIsolation.term2 !== 'undefined') throw new Error('A direct Term 03 route downloaded unrelated Term 01/02 data: ' + JSON.stringify(freshTermIsolation));
     await waitFor(directPage, '!document.documentElement.classList.contains("route-boot") && document.querySelector(".term-welcome")', 'fresh Term 03 lesson renders before cross-term enrichment');
-    const unitSemanticState = await directPage.evaluate(() => ({
+    const deepRouteSemanticState = await directPage.evaluate(() => ({
       ready: window.TERM03_UNIT_SEMANTICS_READY === true,
       globalReady: window.TERM03_SEMANTICS_READY === true,
       pending: window.TERM03_SEMANTICS_PENDING === true,
@@ -107,10 +107,10 @@ async function waitFor(page, expression, label, timeout = 120000) {
       semanticScripts: performance.getEntriesByType("resource").map(entry => new URL(entry.name).pathname)
         .filter(name => ["semantic-meanings.js","term01-semantic-additions.js","term02-additional-semantics-01.js","term02-additional-semantics-02.js"].some(file => name.endsWith("/" + file)))
     }));
-    if (!unitSemanticState.ready || unitSemanticState.globalReady || !unitSemanticState.pending ||
-        unitSemanticState.loadedUnits.join(",") !== "1" || unitSemanticState.missingLoadedRows.length ||
-        unitSemanticState.semanticScripts.length) {
-      throw new Error("The direct Term 03 route should carry only its unit's complete semantics without loading global dictionaries: " + JSON.stringify(unitSemanticState));
+    if (!deepRouteSemanticState.ready || deepRouteSemanticState.globalReady || !deepRouteSemanticState.pending ||
+        deepRouteSemanticState.loadedUnits.join(",") !== "1" || deepRouteSemanticState.missingLoadedRows.length ||
+        deepRouteSemanticState.semanticScripts.length) {
+      throw new Error("The direct Term 03 route should carry only its unit's complete semantics without loading global dictionaries: " + JSON.stringify(deepRouteSemanticState));
     }
     console.log("PASS: Term 03 chapter data and all its trilingual meanings load together without unrelated semantic bundles");
     const isolatedAfterEnrichment = await directPage.evaluate(() => ({
@@ -271,7 +271,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
     }
     await waitFor(page, 'window.TERM03_DEDUP_APPLIED === true && !document.documentElement.classList.contains("route-boot") && location.hash === "#/term/3/fa/chapter/1" && document.querySelector(".term-welcome")', 'hard refresh restores the exact Term 03 chapter route');
     await waitFor(page, 'window.TERM03_UNIT_SEMANTICS_READY === true && window.TERM03_SEMANTICS_READY !== true', 'Term 03 chapter meanings load with the selected unit only');
-    const unitSemanticState = await page.evaluate(() => ({
+    const deepRouteSemanticState = await page.evaluate(() => ({
       loadedUnits: window.TERM03_LOADED_UNITS || [],
       plannedCount: window.TERM03_UNIT_MANIFEST.plannedSemanticRecords.length,
       missingCount: window.TERM03_DEDUP_AUDIT.missingSemantics.length,
@@ -281,10 +281,10 @@ async function waitFor(page, expression, label, timeout = 120000) {
       pending: window.TERM03_SEMANTICS_PENDING,
       globalReady: window.TERM03_SEMANTICS_READY
     }));
-    if (unitSemanticState.loadedUnits.join(',') !== '1' || !unitSemanticState.pending || unitSemanticState.globalReady ||
-        unitSemanticState.missingCount <= 0 || unitSemanticState.missingCount >= unitSemanticState.plannedCount ||
-        unitSemanticState.missingLoadedRows.length) {
-      throw new Error('Term 03 direct chapter must include all of its own meanings while leaving other units unloaded: ' + JSON.stringify(unitSemanticState));
+    if (deepRouteSemanticState.loadedUnits.join(',') !== '1' || !deepRouteSemanticState.pending || deepRouteSemanticState.globalReady ||
+        deepRouteSemanticState.missingCount <= 0 || deepRouteSemanticState.missingCount >= deepRouteSemanticState.plannedCount ||
+        deepRouteSemanticState.missingLoadedRows.length) {
+      throw new Error('Term 03 direct chapter must include all of its own meanings while leaving other units unloaded: ' + JSON.stringify(deepRouteSemanticState));
     }
     const semanticBatchRequests = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => /term03-additional-semantics-(?:bundle|\\d+)\\.js(?:\\?|$)/.test(entry.name)).map(entry => entry.name));
     if (semanticBatchRequests.length !== 0) {
