@@ -59,8 +59,16 @@ target.hash = "#/term/3/fa/chapter/1";
       await page.locator(".flashcard-actionbar").locator("#nx").focus();
       await page.keyboard.press("Space");
       assert.equal(await page.locator("#c").evaluate(el => el.classList.contains("is-revealed")), false, "Space on a focused toolbar button retains native button behavior");
-      const strayFooterText = await page.evaluate(() => Array.from(document.body.childNodes).some(node => node.nodeType === Node.TEXT_NODE && node.nodeValue.includes("\\n")));
-      assert.equal(strayFooterText, false, "page must not render a literal backslash-n text node below the footer");
+      const strayBackslashN = await page.evaluate(() => {
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const matches = [];
+        while (walker.nextNode()) {
+          const value = walker.currentNode.nodeValue || "";
+          if (value.includes("\\n")) matches.push({ text: value.trim().slice(0, 120), parent: walker.currentNode.parentElement?.tagName + (walker.currentNode.parentElement?.className ? "." + walker.currentNode.parentElement.className : "") });
+        }
+        return matches;
+      });
+      assert.deepEqual(strayBackslashN, [], "page must not render literal backslash-n text in any descendant, including after the footer");
       assert.ok(firstWord, "flashcard has a visible word prompt");
       for (const item of geometry) {
         assert.ok(Math.abs(item.width - item.height) <= 0.5, viewport.label + " control must be a true square hit area: " + JSON.stringify(item));
