@@ -49,7 +49,9 @@
  function getFilter(){return categoryFilter}
  function eligible(item){return !!usable(item)&&groupsForFilter(item.fa).length>0}
  function priority(item){
-  const matches=matchingGroups(item.fa);
+  // Rank only within the learner's selected filter. "Both" explicitly keeps
+  // sound-first ordering; "Visual" must not silently retain sound priority.
+  const matches=groupsForFilter(item.fa);
   if(matches.some(group=>group.kind==="same-sound"))return 0;
   if(matches.some(group=>group.kind==="near-sound"))return 1;
   return 2;
