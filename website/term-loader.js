@@ -11,7 +11,7 @@
     3: 2161
   });
 
-  const assetVersion = "20261128-static-learning-school-index";
+  const assetVersion = "20261130-term03-gzip-core-data";
   window.VOCAB_DATA_VERSION = assetVersion;
   const sharedSemanticScript = "semantic-meanings.js";
   const term01CoreScripts = [
@@ -53,8 +53,6 @@
   const term03AdditionalSemanticScripts = ["term03-additional-semantics-bundle.js"];
 
   const term03CoreScripts = [
-    "term03-data.js",
-    "term03-lexicon-additions.js",
     "term03-matn-verbs.js",
     "term03-source-audit.js",
     "term03-core-semantics.js",
@@ -110,6 +108,7 @@
   let learningDataPromise = null;
   let learningIndexPromise = null;
   let term03SemanticsPromise = null;
+  let term03CoreDataPromise = null;
   let sharedTermAdditionsPromise = null;
   let allTermCorePromise = null;
 
@@ -139,6 +138,37 @@
     });
     scriptLoads.set(src, promise);
     return promise;
+  }
+
+  async function loadTerm03CoreData() {
+    if (!term03CoreDataPromise) {
+      term03CoreDataPromise = (async () => {
+        // Modern browsers fetch a compact gzip JSON snapshot. Older browsers,
+        // or deployments missing the generated asset, retain the canonical JS path.
+        if (typeof DecompressionStream === "function" && typeof fetch === "function") {
+          try {
+            const url = new URL("term03-core-data.json.gz?v=" + assetVersion, document.baseURI);
+            const response = await fetch(url.href);
+            if (!response.ok || !response.body) throw new Error("Compressed Term 03 data is unavailable");
+            const payload = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+            if (!payload || !Array.isArray(payload.rows) || !payload.rows.length || !payload.unitMeta) {
+              throw new Error("Compressed Term 03 data has an invalid shape");
+            }
+            window.TERM3_DATA = payload.rows;
+            window.TERM3_UNIT_META = payload.unitMeta;
+            window.TERM3_ADDITIONS_COUNT = Number(payload.additionsCount) || 0;
+            return;
+          } catch (error) {
+            console.warn("Compressed Term 03 data could not be used; falling back to source scripts.", error);
+          }
+        }
+        await loadScriptsInOrder(["term03-data.js", "term03-lexicon-additions.js"], false);
+      })().catch(error => {
+        term03CoreDataPromise = null;
+        throw error;
+      });
+    }
+    return term03CoreDataPromise;
   }
 
   async function ensureCoreTerms() {
@@ -204,6 +234,7 @@
         // not require all 46 supplementary meaning batches. Mark the audit pending
         // until the background enrichment layer has completed.
         window.TERM03_SEMANTICS_PENDING = true;
+        await loadTerm03CoreData();
         await loadScriptsInOrder(term03CoreScripts, false);
         window.TERM03_CORE_READY = true;
 

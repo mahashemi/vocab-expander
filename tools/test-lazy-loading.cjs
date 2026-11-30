@@ -65,6 +65,15 @@ async function waitFor(page, expression, label, timeout = 120000) {
       requestedRoute: location.hash === '#/term/3/fa/chapter/1',
       contentReady: !!document.querySelector('.term-welcome')
     }));
+    const compressedCoreDelivery = await directPage.evaluate(() => ({
+      request: performance.getEntriesByType("resource").some(entry => new URL(entry.name).pathname.endsWith("/term03-core-data.json.gz")),
+      legacyRequests: performance.getEntriesByType("resource")
+        .filter(entry => /\/(?:term03-data|term03-lexicon-additions)\.js$/.test(new URL(entry.name).pathname))
+        .map(entry => new URL(entry.name).pathname)
+    }));
+    if (!compressedCoreDelivery.request || compressedCoreDelivery.legacyRequests.length) {
+      throw new Error("Modern Term 03 routes should use the generated gzip core asset, not the legacy data scripts: " + JSON.stringify(compressedCoreDelivery));
+    }
     if (!freshRouteState.boot && !(freshRouteState.requestedRoute && freshRouteState.contentReady)) {
       throw new Error('Fresh Term 03 deep link exposed the portal before its requested route was ready: ' + JSON.stringify(freshRouteState));
     }
