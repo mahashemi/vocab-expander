@@ -17,18 +17,23 @@ const files = [
   "term03-additional-semantics-bundle.js"
 ];
 const context = { window: {}, console };
-for (const file of files) {
+const coreSource = files[0];
+vm.runInNewContext(fs.readFileSync(path.join(website, coreSource), "utf8"), context, { filename: coreSource, timeout: 15000 });
+const coreSemantics = JSON.parse(JSON.stringify(context.window.PERSIAN_SEMANTICS || {}));
+for (const file of files.slice(1)) {
   vm.runInNewContext(fs.readFileSync(path.join(website, file), "utf8"), context, { filename: file, timeout: 15000 });
 }
+const semanticsPatch = Object.fromEntries(Object.entries(context.window.PERSIAN_SEMANTICS || {})
+  .filter(([key, value]) => JSON.stringify(coreSemantics[key]) !== JSON.stringify(value)));
 const expected = JSON.parse(JSON.stringify({
-  semantics: context.window.PERSIAN_SEMANTICS || {},
+  semantics: semanticsPatch,
   globals: Object.fromEntries(Object.entries(context.window).filter(([key]) => key !== "PERSIAN_SEMANTICS"))
 }));
 const asset = path.join(website, "term03-semantic-data.json.gz");
 assert.ok(fs.existsSync(asset), "The compressed Term 03 semantic asset must be generated before tests.");
 const actual = JSON.parse(zlib.gunzipSync(fs.readFileSync(asset)).toString("utf8"));
-assert.deepEqual(actual, expected, "The gzip semantic payload must exactly preserve source order, meaning records and batch indexes.");
-assert.ok(Object.keys(actual.semantics).length >= 1000, "The complete trilingual semantic dictionary must be present.");
+assert.deepEqual(actual, expected, "The gzip semantic payload must exactly preserve source order, semantic updates and batch indexes.");
+assert.ok(Object.keys(actual.semantics).length >= 500, "The complete trilingual semantic dictionary must be present.");
 for (const key of ["TERM2_ADDITIONAL_SEMANTICS_BATCH1","TERM2_ADDITIONAL_SEMANTICS_BATCH2","TERM3_ADDITIONAL_SEMANTICS_BATCH1","TERM3_ADDITIONAL_SEMANTICS_BATCH46"]) {
   assert.ok(Array.isArray(actual.globals[key]) && actual.globals[key].length, "Missing compatibility index " + key);
 }
