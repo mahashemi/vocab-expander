@@ -347,6 +347,8 @@ jobs:
         run: |
           node tools/build-term03-core-data-bundle.cjs
           node tools/test-term03-core-data-bundle.cjs
+          node tools/build-term03-final-data.cjs
+          node tools/test-term03-final-data.cjs
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

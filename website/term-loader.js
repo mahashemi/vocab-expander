@@ -11,7 +11,7 @@
     3: 2161
   });
 
-  const assetVersion = "20261130-term03-gzip-core-data";
+  const assetVersion = "20261130-term03-precomputed-core";
   window.VOCAB_DATA_VERSION = assetVersion;
   const sharedSemanticScript = "semantic-meanings.js";
   const term01CoreScripts = [
@@ -109,6 +109,7 @@
   let learningIndexPromise = null;
   let term03SemanticsPromise = null;
   let term03CoreDataPromise = null;
+  let term03FinalDataPromise = null;
   let sharedTermAdditionsPromise = null;
   let allTermCorePromise = null;
 
@@ -169,6 +170,85 @@
       });
     }
     return term03CoreDataPromise;
+  }
+
+  function migrateTerm03Progress(rows) {
+    let progressMigrated = false;
+    try {
+      const marker = "term03_dedup_migration_v1";
+      if (localStorage.getItem(marker) !== "1") {
+        const done = new Set(JSON.parse(localStorage.getItem("persian_done_v1") || "[]"));
+        const live = new Set(rows.map(item => item.id));
+        const idTargets = new Map();
+        for (const item of rows) {
+          const originalFa = item._term03OriginalFa || item.fa;
+          const legacyIds = item._term03LegacyIds || ["3|" + item.unit + "|" + item.source + "|" + originalFa];
+          for (const legacy of legacyIds) {
+            if (!idTargets.has(legacy)) idTargets.set(legacy, new Set());
+            idTargets.get(legacy).add(item.id);
+          }
+        }
+        for (const [legacy, targets] of idTargets) {
+          if (!done.has(legacy)) continue;
+          for (const target of targets) {
+            if (!done.has(target)) {
+              done.add(target);
+              progressMigrated = true;
+            }
+          }
+          if (!live.has(legacy)) done.delete(legacy);
+        }
+        if (progressMigrated) localStorage.setItem("persian_done_v1", JSON.stringify([...done]));
+        localStorage.setItem(marker, "1");
+      }
+    } catch (error) {
+      console.warn("Term 03 memorisation migration could not be saved", error);
+    }
+    if (window.TERM03_DEDUP_AUDIT) window.TERM03_DEDUP_AUDIT.progressMigrated = progressMigrated;
+    return progressMigrated;
+  }
+
+  async function loadTerm03FinalData() {
+    if (!term03FinalDataPromise) {
+      term03FinalDataPromise = (async () => {
+        if (typeof DecompressionStream === "function" && typeof fetch === "function") {
+          try {
+            const url = new URL("term03-final-data.json.gz?v=" + assetVersion, document.baseURI);
+            const response = await fetch(url.href);
+            if (!response.ok || !response.body) throw new Error("Precomputed Term 03 data is unavailable");
+            const payload = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+            if (!payload || payload.version !== 1 || !Array.isArray(payload.rows) || !payload.rows.length ||
+                !payload.coreSemantics || !payload.globals || !payload.globals.TERM03_DEDUP_AUDIT ||
+                !Array.isArray(payload.plannedSemanticChecks)) {
+              throw new Error("Precomputed Term 03 data has an invalid shape");
+            }
+            window.TERM3_DATA = payload.rows;
+            window.PERSIAN_SEMANTICS = Object.assign(window.PERSIAN_SEMANTICS || {}, payload.coreSemantics);
+            Object.assign(window, payload.globals);
+            migrateTerm03Progress(payload.rows);
+            const pendingChecks = payload.plannedSemanticChecks.slice();
+            window.__refreshTerm03DedupSemanticAudit = () => {
+              const semantics = window.PERSIAN_SEMANTICS || {};
+              const missing = pendingChecks.filter(fa => {
+                const meaning = semantics[fa];
+                return !meaning || !meaning.faMeaning || !meaning.enMeaning || !meaning.arMeaning;
+              });
+              if (window.TERM03_DEDUP_AUDIT) window.TERM03_DEDUP_AUDIT.missingSemantics = missing;
+              return missing;
+            };
+            return;
+          } catch (error) {
+            console.warn("Precomputed Term 03 data could not be used; falling back to source scripts.", error);
+          }
+        }
+        await loadTerm03CoreData();
+        await loadScriptsInOrder(term03CoreScripts, false);
+      })().catch(error => {
+        term03FinalDataPromise = null;
+        throw error;
+      });
+    }
+    return term03FinalDataPromise;
   }
 
   async function ensureCoreTerms() {
@@ -234,8 +314,7 @@
         // not require all 46 supplementary meaning batches. Mark the audit pending
         // until the background enrichment layer has completed.
         window.TERM03_SEMANTICS_PENDING = true;
-        await loadTerm03CoreData();
-        await loadScriptsInOrder(term03CoreScripts, false);
+        await loadTerm03FinalData();
         window.TERM03_CORE_READY = true;
 
         if (typeof window.__refreshVocabBooks !== "function") {
