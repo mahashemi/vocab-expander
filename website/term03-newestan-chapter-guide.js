@@ -130,12 +130,6 @@
    try{localStorage.setItem("newestan-chapter-worksheet-v1",JSON.stringify(all))}catch(e){}
    const status=root.querySelector(".newestan-guide-worksheet-status");if(status)status.textContent="Saved locally · یادداشت شما ذخیره شد.";
   }));
-  root.querySelectorAll("textarea[data-guide-field]").forEach(field=>field.addEventListener("input",()=>{
-   const lesson=String(root.dataset.guideLesson);let all={};try{all=JSON.parse(localStorage.getItem("newestan-chapter-worksheet-v1")||"{}")}catch(e){}
-   all[lesson]=all[lesson]||{};all[lesson][field.dataset.guideField]=field.value;
-   try{localStorage.setItem("newestan-chapter-worksheet-v1",JSON.stringify(all))}catch(e){}
-   const status=root.querySelector(".newestan-guide-worksheet-status");if(status)status.textContent="Saved locally · یادداشت شما ذخیره شد.";
-  }));
   if(!button||!feedback)return;
   button.onclick=()=>{
    const chosen=root.querySelector('input[name="newestanGuideAnswer"]:checked');
