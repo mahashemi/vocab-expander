@@ -1035,7 +1035,7 @@ function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor
 function fillCh(){
   const cur=chSel.value||"all";
   const bsel=bkSel.value;
-  const chs=[...new Set(all().filter(i=>bsel==="all"||String(i.bk)===bsel).flatMap(i=>(i.units||[i.ch]).map(u=>String(u))))].sort((x,y)=>bsel==="3"?Number(y)-Number(x):Number(x)-Number(y));
+  const chs=bsel==="3"&&Array.isArray(window.TERM3_UNIT_INDEX)?window.TERM3_UNIT_INDEX.map(String).sort((x,y)=>Number(y)-Number(x)):[...new Set(all().filter(i=>bsel==="all"||String(i.bk)===bsel).flatMap(i=>(i.units||[i.ch]).map(u=>String(u))))].sort((x,y)=>bsel==="3"?Number(y)-Number(x):Number(x)-Number(y));
   chSel.innerHTML='<option value="all">All chapters</option>'+chs.map(c=>`<option value="${esc(c)}">Chapter ${esc(c)}${c==="0"?" · Grammar":""}</option>`).join("");
   chSel.value=chs.includes(cur)||cur==="all"?cur:"all";
 }
@@ -1444,6 +1444,6 @@ document.addEventListener("keydown",handleFlashcardShortcut);
 // Expose the study-list renderer explicitly for the portal/router script.
 window.home = home;
 document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>gotoTab(b.dataset.t));
-chSel.onchange=()=>{deck=[];idx=0;flip=false;render()};
+chSel.onchange=async()=>{if(bkSel.value==="3"&&chSel.value!=="all"&&window.ensureTerm03UnitLoaded)await window.ensureTerm03UnitLoaded(Number(chSel.value));else if(bkSel.value==="3"&&chSel.value==="all"&&window.ensureTermLoaded)await window.ensureTermLoaded(3);deck=[];idx=0;flip=false;render()};
 bkSel.onchange=()=>{fillCh();deck=[];idx=0;flip=false;render()};
 bkSel.hidden=chSel.hidden=true;fillBk();render();

@@ -158,7 +158,7 @@
  if(typeof originalHome!=="function") throw new Error("The study-list renderer was not exposed by the app bootstrap.");
  window.home=function(){originalHome();const title=activeTerm===1?"Term One":activeTerm===2?"Term Two":"Term Three · Persian";
   const description=activeTerm===3?"Farsi Umumi, Khwandan, Newestan and Shunidan are brought together here. Each Farsi Umumi chapter includes a learning summary, linked lesson vocabulary, and dedicated writing and speaking practice.":activeTerm===2?"Term 02 includes vocabulary and grammar from all 60 source lessons, chapter summaries, writing and speaking practice.":"Term 01 is being built from its Farsi Umumi, Khwandan, Newestan and Shunidan source lessons.";
-  const codes=activeTerm===3?["FA3","KH3","N3","SH3"]:activeTerm===2?["FA2","KH2","N2","SH2"]:[],sourceCounts=codes.map(code=>({code,count:all().filter(x=>x.bk===activeTerm&&(x.sources||[x.source]).some(src=>String(src||"").startsWith(code+"-"))).length}));
+  const codes=activeTerm===3?["FA3","KH3","N3","SH3"]:activeTerm===2?["FA2","KH2","N2","SH2"]:[],sourceCounts=codes.map(code=>({code,count:activeTerm===3&&window.TERM3_SOURCE_COUNTS?Number(window.TERM3_SOURCE_COUNTS[code])||0:all().filter(x=>x.bk===activeTerm&&(x.sources||[x.source]).some(src=>String(src||"").startsWith(code+"-"))).length}));
   const sourceLine=sourceCounts.length?'<div class="source-coverage">'+sourceCounts.map(x=>'<span><b>'+x.code+'</b><small>'+x.count+' words</small></span>').join("")+'</div>':"";
   v.insertAdjacentHTML("afterbegin",'<section class="term-welcome"><h2>'+title+'</h2><p>'+description+'</p>'+sourceLine+'</section>');
  };
@@ -214,7 +214,11 @@
   const term=Number(m[1]),routeName=m[2],nextTab=routeTabs[routeName],kind=m[3],value=m[4]?decodeURIComponent(m[4]):null;
   applyingRoute=true;
   try{
-   await window.ensureTermLoaded(term);
+   if(term===3&&kind==="chapter"&&value&&["fa","study","flashcards","quiz"].includes(routeName)&&typeof window.ensureTerm03UnitLoaded==="function"){
+    await window.ensureTerm03UnitLoaded(Number(value));
+   }else{
+    await window.ensureTermLoaded(term);
+   }
    if(routeName==="khulasa")await window.ensureFeatureLoaded(term,"khulasa");
    if(routeName==="sukhanrani")await window.ensureFeatureLoaded(term,"speeches");
    if(routeName==="newestan")await window.ensureFeatureLoaded(term,"essays");
@@ -252,7 +256,7 @@
    // A timer is reliable in headless/background tabs where idle/rAF callbacks may be throttled.
    window.setTimeout(enrich,50);
   }
-  if(activeTerm===3&&tab!=="portal"&&!window.TERM03_SEMANTICS_READY&&window.ensureTerm03Semantics&&!term03SemanticsScheduled){
+  if(activeTerm===3&&tab!=="portal"&&!window.TERM03_SEMANTICS_READY&&!window.TERM03_UNIT_SEMANTICS_READY&&window.ensureTerm03Semantics&&!term03SemanticsScheduled){
    term03SemanticsScheduled=true;
    const enrich=()=>{term03SemanticsScheduled=false;window.ensureTerm03Semantics().catch(error=>console.error("Term 03 semantic enrichment failed",error));};
    if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(enrich,{timeout:1800});

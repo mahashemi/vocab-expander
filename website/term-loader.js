@@ -11,7 +11,7 @@
     3: 2161
   });
 
-  const assetVersion = "20261130-term03-precomputed-core";
+  const assetVersion = "20261130-term03-unit-chunks-v1";
   window.VOCAB_DATA_VERSION = assetVersion;
   const sharedSemanticScript = "semantic-meanings.js";
   const term01CoreScripts = [
@@ -110,6 +110,9 @@
   let term03SemanticsPromise = null;
   let term03CoreDataPromise = null;
   let term03FinalDataPromise = null;
+  let term03UnitManifestPromise = null;
+  const term03UnitLoads = new Map();
+  const loadedTerm03Units = new Set();
   let sharedTermAdditionsPromise = null;
   let allTermCorePromise = null;
 
@@ -172,30 +175,28 @@
     return term03CoreDataPromise;
   }
 
-  function migrateTerm03Progress(rows) {
+  function migrateTerm03Progress(rows, migrationInfo) {
     let progressMigrated = false;
     try {
       const marker = "term03_dedup_migration_v1";
       if (localStorage.getItem(marker) !== "1") {
         const done = new Set(JSON.parse(localStorage.getItem("persian_done_v1") || "[]"));
-        const live = new Set(rows.map(item => item.id));
+        const live = new Set(migrationInfo && Array.isArray(migrationInfo.canonicalIds) ? migrationInfo.canonicalIds : rows.map(item => item.id));
         const idTargets = new Map();
-        for (const item of rows) {
-          const originalFa = item._term03OriginalFa || item.fa;
-          const legacyIds = item._term03LegacyIds || ["3|" + item.unit + "|" + item.source + "|" + item.fa];
-          for (const legacy of legacyIds) {
-            if (!idTargets.has(legacy)) idTargets.set(legacy, new Set());
-            idTargets.get(legacy).add(item.id);
+        if (migrationInfo && migrationInfo.legacyIdTargets) {
+          for (const [legacy, targets] of Object.entries(migrationInfo.legacyIdTargets)) idTargets.set(legacy, new Set(Array.isArray(targets) ? targets : []));
+        } else {
+          for (const item of rows) {
+            const legacyIds = item._term03LegacyIds || ["3|" + item.unit + "|" + item.source + "|" + item.fa];
+            for (const legacy of legacyIds) {
+              if (!idTargets.has(legacy)) idTargets.set(legacy, new Set());
+              idTargets.get(legacy).add(item.id);
+            }
           }
         }
         for (const [legacy, targets] of idTargets) {
           if (!done.has(legacy)) continue;
-          for (const target of targets) {
-            if (!done.has(target)) {
-              done.add(target);
-              progressMigrated = true;
-            }
-          }
+          for (const target of targets) if (!done.has(target)) { done.add(target); progressMigrated = true; }
           if (!live.has(legacy)) done.delete(legacy);
         }
         if (progressMigrated) localStorage.setItem("persian_done_v1", JSON.stringify([...done]));
@@ -208,6 +209,132 @@
     return progressMigrated;
   }
 
+  async function loadTerm03UnitManifest() {
+    if (!term03UnitManifestPromise) {
+      term03UnitManifestPromise = (async () => {
+        const url = new URL("term03-units/term03-semantic-unit-manifest.json?v=" + assetVersion, document.baseURI);
+        const response = await fetch(url.href);
+        if (!response.ok) throw new Error("Term 03 unit manifest is unavailable");
+        const manifest = await response.json();
+        if (!manifest || manifest.version !== 1 || !Array.isArray(manifest.units) || !manifest.units.length ||
+            !manifest.globals || !manifest.globals.TERM03_DEDUP_AUDIT || !manifest.progressMigration ||
+            !Array.isArray(manifest.progressMigration.canonicalIds) || !manifest.progressMigration.legacyIdTargets ||
+            !manifest.sourceCounts || !Array.isArray(manifest.plannedSemanticRecords)) {
+          throw new Error("Term 03 unit manifest has an invalid shape");
+        }
+        window.TERM03_UNIT_MANIFEST = manifest;
+        window.TERM3_UNIT_INDEX = manifest.units.map(item => Number(item.unit)).sort((a, b) => a - b);
+        window.TERM3_SOURCE_COUNTS = manifest.sourceCounts;
+        Object.assign(window, manifest.globals);
+        if (!Array.isArray(window.TERM3_DATA)) window.TERM3_DATA = [];
+        if (!window.PERSIAN_SEMANTICS) window.PERSIAN_SEMANTICS = {};
+        window.TERM03_UNIT_CHUNK_MODE = true;
+        window.TERM03_SEMANTICS_PENDING = true;
+        window.TERM03_SEMANTICS_READY = false;
+        window.TERM03_UNIT_SEMANTICS_READY = false;
+        window.__refreshTerm03DedupSemanticAudit = () => {
+          const semantics = window.PERSIAN_SEMANTICS || {};
+          const missing = manifest.plannedSemanticRecords.filter(fa => {
+            const item = semantics[fa];
+            return !item || !item.faMeaning || !item.enMeaning || !item.arMeaning;
+          });
+          if (window.TERM03_DEDUP_AUDIT) window.TERM03_DEDUP_AUDIT.missingSemantics = missing;
+          return missing;
+        };
+        return manifest;
+      })().catch(error => {
+        term03UnitManifestPromise = null;
+        throw error;
+      });
+    }
+    return term03UnitManifestPromise;
+  }
+
+  async function ensureTerm03UnitLoaded(unit) {
+    const number = Number(unit);
+    if (!Number.isInteger(number) || number < 1) return ensureTermLoaded(3);
+    if (loadedTerms.has(3)) {
+      window.TERM03_CURRENT_UNIT = number;
+      window.TERM03_UNIT_SEMANTICS_READY = window.TERM03_SEMANTICS_READY === true;
+      return;
+    }
+    if (loadedTerm03Units.has(number)) {
+      window.TERM03_CURRENT_UNIT = number;
+      window.TERM03_UNIT_SEMANTICS_READY = true;
+      return;
+    }
+    if (term03UnitLoads.has(number)) return term03UnitLoads.get(number);
+    const promise = (async () => {
+      if (typeof DecompressionStream !== "function" || typeof fetch !== "function") {
+        await loadTerm03FinalData();
+        window.TERM03_UNIT_CHUNK_MODE = false;
+        window.TERM03_CORE_READY = true;
+        loadedTerms.add(3);
+        if (typeof window.__refreshVocabBooks === "function") window.__refreshVocabBooks();
+        if (loadedTerms.size === 3) await ensureSharedTermAdditions();
+        return;
+      }
+      try {
+        const manifest = await loadTerm03UnitManifest();
+        const unitInfo = manifest.units.find(item => Number(item.unit) === number);
+        if (!unitInfo) throw new Error("Term 03 unit " + number + " is not present in the unit manifest");
+        const url = new URL("term03-units/" + unitInfo.file + "?v=" + assetVersion, document.baseURI);
+        const response = await fetch(url.href);
+        if (!response.ok || !response.body) throw new Error("Term 03 unit " + number + " is unavailable");
+        const payload = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+        if (!payload || payload.version !== 1 || Number(payload.unit) !== number ||
+            !Array.isArray(payload.rows) || payload.rows.length !== Number(unitInfo.count) ||
+            !payload.semantics || Object.keys(payload.semantics).length !== Number(unitInfo.meaningCount) ||
+            payload.rows.some(row => Number(row.unit) !== number)) {
+          throw new Error("Term 03 unit " + number + " has an invalid payload");
+        }
+        const existingIds = new Set((window.TERM3_DATA || []).map(row => row.id));
+        if (payload.rows.some(row => existingIds.has(row.id))) throw new Error("Term 03 unit " + number + " duplicates an already loaded card ID");
+        const planned = new Set(manifest.plannedSemanticRecords);
+        const missingForUnit = payload.rows.filter(row => planned.has(row.fa)).filter(row => {
+          const meaning = payload.semantics[row.fa];
+          return !meaning || !meaning.faMeaning || !meaning.enMeaning || !meaning.arMeaning;
+        }).map(row => row.fa);
+        if (missingForUnit.length) throw new Error("Term 03 unit " + number + " is missing meanings: " + missingForUnit.join(", "));
+
+        window.TERM3_DATA = (window.TERM3_DATA || []).concat(payload.rows);
+        window.PERSIAN_SEMANTICS = Object.assign(window.PERSIAN_SEMANTICS || {}, payload.semantics);
+        loadedTerm03Units.add(number);
+        window.TERM03_LOADED_UNITS = [...loadedTerm03Units].sort((a, b) => a - b);
+        window.TERM03_CURRENT_UNIT = number;
+        window.TERM03_CORE_READY = true;
+        migrateTerm03Progress(window.TERM3_DATA, manifest.progressMigration);
+        if (typeof window.__refreshVocabBooks !== "function") throw new Error("The vocabulary app bootstrap is not ready to accept Term 03 data.");
+        window.__refreshVocabBooks();
+        const missing = window.__refreshTerm03DedupSemanticAudit();
+        const allUnitsLoaded = manifest.units.every(item => loadedTerm03Units.has(Number(item.unit)));
+        window.TERM03_SEMANTICS_PENDING = missing.length > 0;
+        window.TERM03_SEMANTICS_READY = allUnitsLoaded && missing.length === 0;
+        window.TERM03_UNIT_SEMANTICS_READY = true;
+        if (allUnitsLoaded) {
+          if (missing.length) throw new Error("Term 03 unit semantics are incomplete: " + missing.join(", "));
+          loadedTerms.add(3);
+          if (loadedTerms.size === 3) await ensureSharedTermAdditions();
+        }
+        if (window.updateGlobalStats) window.updateGlobalStats();
+        if (window.performance && window.performance.mark) window.performance.mark("vocab-term03-unit-" + String(number).padStart(2, "0") + "-ready");
+      } catch (error) {
+        console.warn("Term 03 unit-scoped delivery failed; falling back to the full canonical dataset.", error);
+        await loadTerm03FinalData();
+        window.TERM03_UNIT_CHUNK_MODE = false;
+        window.TERM03_UNIT_SEMANTICS_READY = false;
+        window.TERM03_CORE_READY = true;
+        loadedTerms.add(3);
+        if (typeof window.__refreshVocabBooks === "function") window.__refreshVocabBooks();
+        if (loadedTerms.size === 3) await ensureSharedTermAdditions();
+      }
+    })().catch(error => {
+      term03UnitLoads.delete(number);
+      throw error;
+    });
+    term03UnitLoads.set(number, promise);
+    return promise;
+  }
   async function loadTerm03FinalData() {
     if (!term03FinalDataPromise) {
       term03FinalDataPromise = (async () => {
@@ -225,7 +352,9 @@
             window.TERM3_DATA = payload.rows;
             window.PERSIAN_SEMANTICS = Object.assign(window.PERSIAN_SEMANTICS || {}, payload.coreSemantics);
             Object.assign(window, payload.globals);
-            migrateTerm03Progress(payload.rows);
+            migrateTerm03Progress(payload.rows, window.TERM03_UNIT_MANIFEST && window.TERM03_UNIT_MANIFEST.progressMigration);
+            window.TERM03_UNIT_CHUNK_MODE = false;
+            window.TERM03_UNIT_SEMANTICS_READY = false;
             const plannedHeadwords = new Set(payload.plannedSemanticChecks);
             const norm = value => String(value || "").normalize("NFKC")
               .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
@@ -319,6 +448,8 @@
         // until the background enrichment layer has completed.
         window.TERM03_SEMANTICS_PENDING = true;
         await loadTerm03FinalData();
+        window.TERM03_UNIT_CHUNK_MODE = false;
+        window.TERM03_UNIT_SEMANTICS_READY = false;
         window.TERM03_CORE_READY = true;
 
         if (typeof window.__refreshVocabBooks !== "function") {
@@ -368,6 +499,14 @@
 
   async function ensureTerm03Semantics() {
     if (window.TERM03_SEMANTICS_READY) return;
+    if (window.TERM03_UNIT_CHUNK_MODE && !loadedTerms.has(3)) return;
+    if (window.TERM03_UNIT_CHUNK_MODE && loadedTerms.has(3)) {
+      const missing = typeof window.__refreshTerm03DedupSemanticAudit === "function" ? window.__refreshTerm03DedupSemanticAudit() : [];
+      if (missing.length) throw new Error("Term 03 unit semantics are incomplete: " + missing.join(", "));
+      window.TERM03_SEMANTICS_PENDING = false;
+      window.TERM03_SEMANTICS_READY = true;
+      return;
+    }
     if (!term03SemanticsPromise) {
       term03SemanticsPromise = (async () => {
         await ensureTermLoaded(3);
@@ -557,6 +696,7 @@
   window.ensureLearningSemantics = ensureLearningSemantics;
   window.ensureAllTermCoreDataLoaded = ensureAllTermCoreDataLoaded;
   window.ensureTerm03Semantics = ensureTerm03Semantics;
+  window.ensureTerm03UnitLoaded = ensureTerm03UnitLoaded;
   window.ensureTermSemantics = ensureTermSemantics;
   window.ensureTermLoaded = ensureTermLoaded;
   window.ensureAllTermsLoaded = ensureAllTermsLoaded;
