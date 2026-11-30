@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const zlib = require("node:zlib");
+const { buildPayload } = require("./build-term03-final-data.cjs");
+
+const root = path.resolve(__dirname, "..");
+const asset = path.join(root, "website", "term03-final-data.json.gz");
+assert.ok(fs.existsSync(asset), "The precomputed Term 03 asset must be generated before tests.");
+const expected = buildPayload();
+const actual = JSON.parse(zlib.gunzipSync(fs.readFileSync(asset)).toString("utf8"));
+assert.deepEqual(actual, expected, "The compressed final Term 03 snapshot must exactly preserve the source-script pipeline.");
+assert.equal(actual.rows.length, 1939, "The final Term 03 card count must remain unchanged.");
+const audit = actual.globals.TERM03_DEDUP_AUDIT;
+assert.ok(audit, "The runtime dedup audit must be included in the snapshot.");
+assert.equal(audit.approvedMerges, 124);
+assert.equal(audit.decisionMerges, 29);
+assert.equal(audit.idAliasCount, 54);
+assert.deepEqual(audit.missing, []);
+assert.deepEqual(audit.duplicateIds, []);
+assert.deepEqual(audit.duplicateHeadwordPos, []);
+assert.deepEqual(audit.sourceLoss, []);
+assert.equal(audit.lookupStats.duplicateIdChecks, 1939);
+assert.equal(actual.globals.TERM03_DEDUP_APPLIED, true);
+assert.equal(actual.globals.TERM03_PAGE1_ADDITIONS.newCards, 39);
+assert.equal(actual.globals.TERM03_PAGE1_ADDITIONS.linkedCards, 77);
+assert.ok(Object.keys(actual.coreSemantics).length > 0);
+console.log("PASS: precomputed Term 03 snapshot exactly preserves all 1,939 final cards, audits, additions and core meanings.");
