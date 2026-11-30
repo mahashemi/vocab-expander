@@ -1095,7 +1095,7 @@ function cards(){
     <button id="dn" class="${done.has(i.id)?"on":""}" type="button" aria-label="${done.has(i.id)?"Remove memorized status":"Mark as memorized"}" title="${done.has(i.id)?"Memorized — click to undo":"Mark as memorized"}" aria-pressed="${done.has(i.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${done.has(i.id)?'<path d="M5 12.5 9.5 17 19 7.5"/><path d="M5 3h14v18l-7-4-7 4z"/>':'<path d="M5 3h14v18l-7-4-7 4z"/>'}</svg></button>
   </div>
   <div class="card flashcard-card ${flip?"is-revealed":""}" id="c" style="cursor:default" aria-live="polite">${flip?`<div class="flashcard-side-label">ANSWER · پاسخ</div><div class="fa" lang="fa" dir="rtl">${esc(i.fa)}</div><div class="tr">${esc(i.tr)}</div><p>${esc(i.en)}</p>${sentence(i)}`:`<div class="flashcard-side-label">PROMPT · واژه</div><div class="fa" lang="fa" dir="rtl">${esc(i.fa)}</div><p class="flashcard-prompt">Recall the meaning, then reveal it.</p>`}</div>
-  <div class="flashcard-secondary">${hb}<span class="mut">Progress: ${pool().filter(x=>done.has(x.id)).length} / ${pool().length} memorized</span></div>`;  bindHd();
+  <div class="flashcard-secondary">${hb}<span class="mut">Progress: ${pool().filter(x=>done.has(x.id)).length} / ${pool().length} memorized</span></div><p class="flashcard-shortcuts" aria-label="Keyboard shortcuts">Keyboard: <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Space</kbd> reveal / hide · <kbd>S</kbd> shuffle · <kbd>M</kbd> memorized</p>`;  bindHd();
   // Keep clicks inside the revealed card (including semantic details) from reaching any enclosing dismiss handler.
   const cardSurface=$("#c");
   if(cardSurface)cardSurface.addEventListener("click",e=>e.stopPropagation());
@@ -1422,6 +1422,25 @@ function speeches(){
 
 function render(){if(tab==="portal"){return}({home,cards,quiz:startQuiz,khulasa,essays,speeches})[tab]()}
 function gotoTab(t){tab=t;bkSel.hidden=chSel.hidden=!["home","cards","quiz"].includes(t);document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));deck=[];idx=0;flip=false;render()}
+function handleFlashcardShortcut(e){
+ if(tab!=="cards"||!deck.length||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey)return;
+ const target=e.target;
+ if(target&&target.closest&&target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"],[aria-modal="true"]'))return;
+ const key=e.key;
+ if(key==="ArrowLeft"){e.preventDefault();idx=(idx-1+deck.length)%deck.length;flip=false;cards();return}
+ if(key==="ArrowRight"){e.preventDefault();idx=(idx+1)%deck.length;flip=false;cards();return}
+ if(key===" "||key==="Spacebar"){
+  if(target&&target.closest&&target.closest("button,a,[role=button]"))return;
+  e.preventDefault();flip=!flip;cards();return;
+ }
+ if(key.toLowerCase()==="s"){e.preventDefault();deck=shuffle(deck);idx=0;flip=false;cards();return}
+ if(key.toLowerCase()==="m"){
+  e.preventDefault();const current=deck[idx];if(!current)return;
+  done.has(current.id)?done.delete(current.id):done.add(current.id);
+  saveDone();if(hideDone)deck=[];cards();
+ }
+}
+document.addEventListener("keydown",handleFlashcardShortcut);
 // Expose the study-list renderer explicitly for the portal/router script.
 window.home = home;
 document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>gotoTab(b.dataset.t));
