@@ -32,9 +32,18 @@ const expected = JSON.parse(JSON.stringify({
 const asset = path.join(website, "term03-semantic-data.json.gz");
 assert.ok(fs.existsSync(asset), "The compressed Term 03 semantic asset must be generated before tests.");
 const actual = JSON.parse(zlib.gunzipSync(fs.readFileSync(asset)).toString("utf8"));
-assert.deepEqual(actual, expected, "The gzip semantic payload must exactly preserve source order, semantic updates and batch indexes.");
-assert.ok(Object.keys(actual.semantics).length >= 500, "The complete trilingual semantic dictionary must be present.");
+const decoded = {};
+for (const [key, pairs] of actual.records) {
+  const record = {};
+  for (const [index, value] of pairs) {
+    assert.equal(typeof actual.fields[index], "string", "Every semantic field index must resolve");
+    record[actual.fields[index]] = value;
+  }
+  decoded[key] = record;
+}
+assert.deepEqual({ semantics: decoded, globals: actual.globals }, expected, "The compact gzip semantic payload must exactly preserve source order, semantic updates and batch indexes.");
+assert.ok(actual.records.length >= 500, "The complete trilingual semantic update set must be present.");
 for (const key of ["TERM2_ADDITIONAL_SEMANTICS_BATCH1","TERM2_ADDITIONAL_SEMANTICS_BATCH2","TERM3_ADDITIONAL_SEMANTICS_BATCH1","TERM3_ADDITIONAL_SEMANTICS_BATCH46"]) {
   assert.ok(Array.isArray(actual.globals[key]) && actual.globals[key].length, "Missing compatibility index " + key);
 }
-console.log("PASS: gzip Term 03 semantic data exactly preserves " + Object.keys(actual.semantics).length + " meaning records and all compatibility indexes.");
+console.log("PASS: compact gzip Term 03 semantic data exactly preserves " + actual.records.length + " semantic updates and all compatibility indexes.");

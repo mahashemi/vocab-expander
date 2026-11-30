@@ -183,10 +183,20 @@
             const response = await fetch(url.href);
             if (!response.ok || !response.body) throw new Error("Compressed Term 03 meanings are unavailable");
             const payload = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
-            if (!payload || !payload.semantics || typeof payload.semantics !== "object" || !payload.globals) {
+            if (!payload || !Array.isArray(payload.fields) || !Array.isArray(payload.records) || !payload.globals) {
               throw new Error("Compressed Term 03 meanings have an invalid shape");
             }
-            window.PERSIAN_SEMANTICS = Object.assign(window.PERSIAN_SEMANTICS || {}, payload.semantics);
+            const semanticUpdates = {};
+            for (const [key, pairs] of payload.records) {
+              const record = {};
+              for (const [index, value] of pairs) {
+                const field = payload.fields[index];
+                if (typeof field !== "string") throw new Error("Compressed Term 03 meaning field index is invalid");
+                record[field] = value;
+              }
+              semanticUpdates[key] = record;
+            }
+            window.PERSIAN_SEMANTICS = Object.assign(window.PERSIAN_SEMANTICS || {}, semanticUpdates);
             Object.assign(window, payload.globals);
             return;
           } catch (error) {
