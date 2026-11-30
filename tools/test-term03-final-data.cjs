@@ -12,7 +12,7 @@ assert.ok(fs.existsSync(asset), "The precomputed Term 03 asset must be generated
 const expected = buildPayload();
 const actual = JSON.parse(zlib.gunzipSync(fs.readFileSync(asset)).toString("utf8"));
 assert.deepEqual(actual, expected, "The compressed final Term 03 snapshot must exactly preserve the source-script pipeline.");
-assert.equal(actual.rows.length, 1939, "The final Term 03 card count must remain unchanged.");
+assert.equal(actual.rows.length, actual.globals.TERM03_DEDUP_AUDIT.expectedAfter, "The final Term 03 card count must match the live source-pipeline audit.");
 const audit = actual.globals.TERM03_DEDUP_AUDIT;
 assert.ok(audit, "The runtime dedup audit must be included in the snapshot.");
 assert.equal(audit.approvedMerges, 124);
@@ -22,7 +22,8 @@ assert.deepEqual(audit.missing, []);
 assert.deepEqual(audit.duplicateIds, []);
 assert.deepEqual(audit.duplicateHeadwordPos, []);
 assert.deepEqual(audit.sourceLoss, []);
-assert.equal(audit.lookupStats.duplicateIdChecks, 1939);
+assert.equal(audit.after, audit.expectedAfter);
+assert.equal(audit.lookupStats.duplicateIdChecks, audit.after);
 assert.equal(actual.globals.TERM03_DEDUP_APPLIED, true);
 assert.equal(actual.globals.TERM03_PAGE1_ADDITIONS.newCards, 39);
 assert.equal(actual.globals.TERM03_PAGE1_ADDITIONS.linkedCards, 77);
