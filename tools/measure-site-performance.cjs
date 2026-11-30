@@ -175,7 +175,13 @@ async function measureViewport(name, config) {
     for (const term of [1, 2, 3]) {
       await cdp.send('Network.clearBrowserCache');
       const routeName = term === 3 ? 'fa' : 'flashcards';
-      const routeUrl = target + '#/term/' + term + '/' + routeName + '/chapter/1';
+      // A hash-only change is a same-document navigation. Give every term
+      // scenario a unique query so cold/warm route timings and Resource Timing
+      // entries belong to a fresh document, not the preceding term's history.
+      const routeTarget = new URL(target);
+      routeTarget.searchParams.set('route-sample', 'term-' + term);
+      routeTarget.hash = '#/term/' + term + '/' + routeName + '/chapter/1';
+      const routeUrl = routeTarget.toString();
       const readySelector = term === 3 ? '.term-welcome' : '#v';
       const coldRoute = await capture(name + ' Term 0' + term + ' deep-route cold cache', true, routeUrl, readySelector, term);
       const warmRoute = await capture(name + ' Term 0' + term + ' deep-route warm refresh', false, routeUrl, readySelector, term);
