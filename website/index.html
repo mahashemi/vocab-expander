@@ -352,11 +352,13 @@ main{max-width:1120px;padding:28px 24px 16px}.site-head{margin-bottom:26px}.bran
 .flashcard-prompt{color:var(--mut);font-size:14px!important}
 /* Flashcard controls sit above the card and stay reachable while its content scrolls. */
 .flashcard-actionbar{position:sticky;top:max(8px,env(safe-area-inset-top,0px));bottom:auto;z-index:30;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 16px;padding:8px 10px;border:1px solid var(--bd);border-radius:16px;background:color-mix(in srgb,var(--card) 96%,transparent);box-shadow:0 6px 24px rgba(0,0,0,.13);backdrop-filter:blur(14px);isolation:isolate}
-.flashcard-actionbar button{display:inline-flex;flex:0 0 48px;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;max-width:48px;min-height:48px;max-height:48px;padding:0;border-radius:50%;font-weight:750;line-height:1;box-sizing:border-box}
-.flashcard-actionbar button svg{display:block;flex:0 0 auto;width:20px;height:20px;margin:auto;pointer-events:none}
+.flashcard-actionbar button{position:relative;display:grid;place-items:center;align-content:center;justify-items:center;flex:0 0 48px;aspect-ratio:1/1;width:48px;height:48px;min-width:48px;max-width:48px;min-height:48px;max-height:48px;padding:0!important;margin:0;overflow:hidden;border-radius:50%;font-weight:750;line-height:0;box-sizing:border-box;vertical-align:middle}
+.flashcard-actionbar button svg{display:block;position:relative;flex:0 0 20px;width:20px;height:20px;margin:0;transform:none;pointer-events:none}
 .flashcard-actionbar #flipCard{flex:0 0 48px;width:48px;height:48px;min-width:48px;max-width:48px;min-height:48px;max-height:48px;border-radius:50%}
 .flashcard-actionbar button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ac) 58%,transparent)}
 .flashcard-secondary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 2px}
+.flashcard-shortcuts{margin:8px 2px 0;color:var(--mut);font-size:12px;line-height:1.8;text-align:center}
+.flashcard-shortcuts kbd{display:inline-block;min-width:22px;padding:1px 5px;border:1px solid var(--bd);border-bottom-width:2px;border-radius:6px;background:var(--card);color:var(--tx);font:600 11px/1.6 ui-monospace,monospace;text-align:center}
 @media(max-width:600px){
  .flashcard-card{min-height:270px;padding:24px 14px}
  .flashcard-actionbar{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;padding:9px}
@@ -642,6 +644,7 @@ bdi{unicode-bidi:isolate}
 
 <script src="app-bootstrap.js?v=20261130-global-home-export" defer></script>
 <script src="term-loader.js?v=20261127-postpaint-timer" defer></script>
-<script src="verb-treasury.js" defer></script>\n<script src="term-portal.js?v=20261130-global-home-export" defer></script>
+<script src="verb-treasury.js" defer></script>
+<script src="term-portal.js?v=20261130-global-home-export" defer></script>
 <script src="button-feedback.js" defer></script>
 </body></html>
