@@ -124,6 +124,29 @@ async function waitFor(page, expression, label, timeout = 120000) {
     if (freshDedupAudit.missingSemantics.length) throw new Error('Term 03 semantic dependencies disappeared after refresh: ' + JSON.stringify(freshDedupAudit.missingSemantics));
     await directPage.close();
 
+    // Verify the precomputed snapshot still migrates a learner's saved legacy
+    // Term 03 card ID before the active route starts using the final rows.
+    const migrationContext = await browser.newContext();
+    const migrationPage = await migrationContext.newPage();
+    migrationPage.on('pageerror', error => pageErrors.push(String(error)));
+    await migrationPage.addInitScript(() => {
+      localStorage.setItem('persian_done_v1', JSON.stringify(['3|4|KH3-04|اختراع']));
+    });
+    await migrationPage.goto(routeUrl('#/term/3/fa/chapter/1', { 'route-test': 'progress-migration' }), { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await waitFor(migrationPage, 'window.TERM03_DEDUP_APPLIED === true && window.TERM03_DEDUP_AUDIT && window.TERM03_DEDUP_AUDIT.after === window.TERM3_DATA.length', 'precomputed Term 03 snapshot restores saved learner progress');
+    const migratedProgress = await migrationPage.evaluate(() => ({
+      done: JSON.parse(localStorage.getItem('persian_done_v1') || '[]'),
+      marker: localStorage.getItem('term03_dedup_migration_v1'),
+      progressMigrated: window.TERM03_DEDUP_AUDIT.progressMigrated
+    }));
+    if (migratedProgress.marker !== '1' || !migratedProgress.progressMigrated ||
+        !migratedProgress.done.includes('3|17|FA3-17|اختراع') ||
+        migratedProgress.done.includes('3|4|KH3-04|اختراع')) {
+      throw new Error('Precomputed Term 03 snapshot must migrate legacy memorisation IDs without losing progress: ' + JSON.stringify(migratedProgress));
+    }
+    await migrationContext.close();
+    console.log('PASS: precomputed Term 03 snapshot migrates saved legacy memorisation progress');
+
     // Simulate a browser without DecompressionStream and verify the original
     // ordered JavaScript sources remain a complete compatibility fallback.
     const fallbackPage = await context.newPage();
