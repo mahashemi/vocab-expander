@@ -82,12 +82,20 @@ const loaderOrder = [
   ['semantic-meanings.js', 'term01-core-semantics.js'],
   ['semantic-meanings.js', 'term02-core-semantics.js'],
   ['semantic-meanings.js', 'term03-core-semantics.js'],
-  ['term03-data.js', 'term03-lexicon-additions.js'],
-  ['term03-lexicon-additions.js', 'term03-matn-verbs.js'],
   ['term03-chapter-mapping.js', 'term03-dedup.js'],
   ['term03-dedup.js', 'await ensureSharedTermAdditions()'],
 ];
 const loaderOrderErrors = [];
+const compressedCoreLoad = loaderText.indexOf("await loadTerm03CoreData();");
+const remainingCoreLoad = loaderText.indexOf("await loadScriptsInOrder(term03CoreScripts, false);");
+const legacyFallback = loaderText.indexOf('["term03-data.js", "term03-lexicon-additions.js"]');
+const matnVerbs = loaderText.indexOf('"term03-matn-verbs.js"');
+if (compressedCoreLoad < 0 || remainingCoreLoad < 0 || compressedCoreLoad >= remainingCoreLoad) {
+  loaderOrderErrors.push('Compressed Term 03 core data must load before the remaining Term 03 core scripts');
+}
+if (legacyFallback < 0 || matnVerbs < 0) {
+  loaderOrderErrors.push('The ordered legacy Term 03 data fallback and subsequent verb enrichment must remain available');
+}
 for (const [before, after] of loaderOrder) {
   const a = loaderText.indexOf(before);
   const b = loaderText.indexOf(after);
