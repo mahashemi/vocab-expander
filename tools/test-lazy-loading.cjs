@@ -40,6 +40,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
     await page.goto(target, { waitUntil: 'load', timeout: 120000 });
     await page.waitForSelector('#globalSearchInput', { state: 'visible', timeout: 60000 });
     const initial = await page.evaluate(() => ({
+      studyHomeRenderer: typeof window.home,
       term1DataType: typeof window.TERM1_DATA,
       term2DataType: typeof window.TERM2_DATA,
       term3DataType: typeof window.TERM3_DATA,
@@ -48,6 +49,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
       loadedTerms: window.getLoadedTermNumbers ? window.getLoadedTermNumbers() : null,
       portalSummary: window.VOCAB_PORTAL_SUMMARY || null,
     }));
+    if (initial.studyHomeRenderer !== 'function') throw new Error('The study-list renderer must be explicitly available to the term router: ' + JSON.stringify(initial));
     if (initial.term1DataType !== 'undefined' || initial.term2DataType !== 'undefined' || initial.term3DataType !== 'undefined' || initial.dedupApplied) {
       throw new Error('Term 03 data was loaded on the initial portal visit; lazy loading did not hold.');
     }
