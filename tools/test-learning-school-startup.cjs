@@ -240,6 +240,10 @@ async function waitFor(page, expression, label, timeout = 60000) {
       { modeId: 'skip-gram', language: null, expectedDir: 'auto' }
     ];
     for (const scenario of recommendationScenarios) {
+      if (scenario.modeId.startsWith('meaning-recall-')) {
+        await page.evaluate(() => window.ensureLearningSemantics());
+        await waitFor(page, 'window.LEARNING_SCHOOL_SEMANTICS_READY === true', 'Meaning Recall meanings are available before seeding ' + scenario.language + ' history');
+      }
       const seededByTerm = await page.evaluate(({ modeId, language }) => {
         const rows = window.LEARNING_SCHOOL_DATA?.rows || [];
         const eligible = rows.filter(row => modeId === 'skip-gram'
