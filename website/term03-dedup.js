@@ -18,7 +18,7 @@
  const removed=new Set();
  const missing=[];
  let approvedMerges=0,decisionMerges=0;
- const lookupStats={idLookups:0,headwordLookups:0,candidateChecks:0};
+ const lookupStats={idLookups:0,headwordLookups:0,candidateChecks:0,duplicateIdChecks:0};
  for(const item of D){
   item.sources=addUnique(item.sources||[],[item.source]);
   item.units=addUnique(item.units||[],[item.unit]);
@@ -324,7 +324,13 @@
   }
  }catch(error){console.warn("Term 03 memorisation migration could not be saved",error);}
  const ids=D.map(x=>x.id);
- const duplicateIds=ids.filter((id,index)=>ids.indexOf(id)!==index);
+ const duplicateIds=[];
+ const seenIds=new Set();
+ for(const id of ids){
+  lookupStats.duplicateIdChecks++;
+  if(seenIds.has(id)) duplicateIds.push(id);
+  else seenIds.add(id);
+ }
  const headwordPos=new Map();
  for(const item of D){
   const key=norm(item.fa)+"|"+String(item.pos||"");

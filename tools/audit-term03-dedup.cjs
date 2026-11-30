@@ -29,6 +29,7 @@ assert.ok(audit, "deduplication audit must be exposed");
 assert.equal(audit.before, 2092, "expected pre-deduplication card count");
 assert.equal(audit.approvedMerges, 124, "all approved merges must be applied");
 assert.ok(audit.lookupStats && audit.lookupStats.idLookups > 0 && audit.lookupStats.candidateChecks < 10000, "dedup card resolution must use bounded indexed candidates rather than repeated full-array scans");
+assert.equal(audit.lookupStats.duplicateIdChecks, audit.after, "duplicate-ID validation must be one linear pass over the final cards");
 assert.equal(audit.decisionMerges, 29, "all adjudicated duplicate-sense merges must be applied");
 assert.equal(audit.after, 1939, "expected final Term 03 card count");
 assert.equal(audit.idAliasCount, 54, "all planned legacy ID aliases must be handled");
