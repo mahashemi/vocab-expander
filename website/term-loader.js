@@ -197,6 +197,7 @@
         for (const [legacy, targets] of idTargets) {
           if (!done.has(legacy)) continue;
           for (const target of targets) if (!done.has(target)) { done.add(target); progressMigrated = true; }
+          // Removing a stale legacy ID is a persisted migration change too, even if its canonical target was already marked done.
           if (!live.has(legacy) && done.delete(legacy)) progressMigrated = true;
         }
         if (progressMigrated) localStorage.setItem("persian_done_v1", JSON.stringify([...done]));
