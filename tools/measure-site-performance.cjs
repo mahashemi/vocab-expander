@@ -73,9 +73,11 @@ async function measureViewport(name, config) {
     requestCount = 0;
     pageErrors = [];
     const startedAt = Date.now();
+    // Do not make lab capture depend on every image/font finishing. Route
+    // readiness and LCP are measured explicitly below from Performance APIs.
     const response = navigate
-      ? await page.goto(url, { waitUntil: 'load', timeout: 120000 })
-      : await page.reload({ waitUntil: 'load', timeout: 120000 });
+      ? await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 })
+      : await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForSelector(readySelector, { state: 'visible', timeout: 120000 });
     if (routeTerm) {
       await page.waitForFunction((term) => performance.getEntriesByName('vocab-term' + String(term).padStart(2, '0') + '-route-ready').length > 0, routeTerm, { timeout: 30000 });
