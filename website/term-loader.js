@@ -178,7 +178,7 @@
   function migrateTerm03Progress(rows, migrationInfo) {
     let progressMigrated = false;
     try {
-      const marker = "term03_dedup_migration_v1";
+      const marker = "term03_dedup_migration_v2";
       if (localStorage.getItem(marker) !== "1") {
         const done = new Set(JSON.parse(localStorage.getItem("persian_done_v1") || "[]"));
         const live = new Set(migrationInfo && Array.isArray(migrationInfo.canonicalIds) ? migrationInfo.canonicalIds : rows.map(item => item.id));

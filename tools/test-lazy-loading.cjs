@@ -763,6 +763,7 @@ async function waitFor(page, expression, label, timeout = 120000) {
     const cleanupPage = await cleanupContext.newPage();
     await cleanupPage.addInitScript(() => {
       localStorage.setItem('persian_done_v1', JSON.stringify(['3|4|KH3-04|اختراع', '3|17|FA3-17|اختراع']));
+      localStorage.setItem('term03_dedup_migration_v1', '1');
     });
     await cleanupPage.goto(target + '#/term/3/fa/chapter/1', { waitUntil: 'load', timeout: 120000 });
     await waitFor(cleanupPage, 'window.TERM03_DEDUP_APPLIED === true', 'Term 03 progress cleanup runs even when canonical completion already exists');
