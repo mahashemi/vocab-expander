@@ -16,6 +16,7 @@ target.hash = "#/term/3/fa/chapter/1";
       await page.goto(target.toString(), { waitUntil: "domcontentloaded", timeout: 120000 });
       await page.waitForFunction(() => window.TERM03_DEDUP_APPLIED === true, null, { timeout: 60000 });
       await page.locator('#termTabs [data-t="cards"]').click();
+      await page.evaluate(() => document.activeElement?.blur());
       const toolbar = page.locator(".flashcard-actionbar");
       await toolbar.waitFor({ state: "visible", timeout: 15000 });
       const geometry = await toolbar.locator("button").evaluateAll(buttons => buttons.map(button => {
