@@ -18,6 +18,7 @@
  const removed=new Set();
  const missing=[];
  let approvedMerges=0,decisionMerges=0;
+ const lookupStats={idLookups:0,headwordLookups:0,candidateChecks:0};
  for(const item of D){
   item.sources=addUnique(item.sources||[],[item.source]);
   item.units=addUnique(item.units||[],[item.unit]);
@@ -25,6 +26,19 @@
   item._term03LegacyIds=Array.from(new Set([oldId(item),...(Array.isArray(item.legacyIds)?item.legacyIds:[])]));
  }
  const lessonsOf=item=>new Set([item.source,...(item.sources||[])].filter(Boolean));
+ // Index the immutable original headword and legacy ID before any merges.
+ // The previous D.find() calls scanned the full 2K-card array for every
+ // reviewed merge; indexed candidate lookup preserves first-match order while
+ // reducing the search to the same headword's small candidate list.
+ const cardsById=new Map();
+ const cardsByHeadword=new Map();
+ for(const item of D){
+  const id=oldId(item);
+  if(!cardsById.has(id)) cardsById.set(id,item);
+  const key=norm(item.fa);
+  if(!cardsByHeadword.has(key)) cardsByHeadword.set(key,[]);
+  cardsByHeadword.get(key).push(item);
+ }
  function matches(item,desc,headword){
   if(norm(item.fa)!==norm(headword)) return false;
   if(Number(item.unit)!==Number(desc.unit) && !(item.units||[]).map(Number).includes(Number(desc.unit))) return false;
@@ -38,10 +52,20 @@
   return D.filter(x=>!removed.has(x)&&norm(x.fa)===norm(headword)).map(x=>({id:oldId(x),unit:x.unit,source:x.source,sources:x.sources,tr:x.tr,en:x.en,pos:x.pos}));
  }
  function findCard(desc,headword,exclude){
-  let found=D.find(x=>!removed.has(x)&&x!==exclude&&oldId(x)===desc.id&&matches(x,desc,headword));
-  if(found) return found;
-  found=D.find(x=>!removed.has(x)&&x!==exclude&&matches(x,desc,headword));
-  return found||null;
+  lookupStats.idLookups++;
+  const exact=cardsById.get(desc.id);
+  if(exact){
+   lookupStats.candidateChecks++;
+   if(!removed.has(exact)&&exact!==exclude&&matches(exact,desc,headword)) return exact;
+  }
+  lookupStats.headwordLookups++;
+  const candidates=cardsByHeadword.get(norm(headword))||[];
+  for(const item of candidates){
+   if(item===exact) continue;
+   lookupStats.candidateChecks++;
+   if(!removed.has(item)&&item!==exclude&&matches(item,desc,headword)) return item;
+  }
+  return null;
  }
  function addUnique(list,values){
   const out=Array.isArray(list)?list.slice():[];
@@ -314,6 +338,7 @@
  const idAliasCount=PLAN.groups.reduce((n,g)=>n+g.clusters.reduce((m,c)=>m+c.merges.filter(x=>x.proposed&&x.proposed.idAlias).length,0),0);
  window.TERM03_DEDUP_AUDIT={
   before:actualBefore,actualBefore,
+  lookupStats:{...lookupStats},
   approvedMerges,expectedApprovedMerges:EXPECTED.approvedMerges,
   decisionMerges,expectedDecisionMerges:EXPECTED.decisionMerges,
   after:D.length,expectedAfter,idAliasCount,progressMigrated,
