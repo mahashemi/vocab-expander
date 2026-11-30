@@ -25,6 +25,20 @@ async function waitFor(page, expression, label, timeout = 60000) {
 
   try {
     await page.goto(base.toString(), { waitUntil: 'load', timeout: 120000 });
+    const bismillah = await page.locator('.bismillah-image').evaluate(image => ({
+      currentSrc: image.currentSrc,
+      complete: image.complete,
+      naturalWidth: image.naturalWidth,
+      naturalHeight: image.naturalHeight,
+      src: image.getAttribute('src'),
+      width: image.getAttribute('width'),
+      height: image.getAttribute('height')
+    }));
+    if (!bismillah.complete || !bismillah.currentSrc.endsWith('.webp') || !bismillah.naturalWidth || !bismillah.naturalHeight ||
+        !bismillah.src.endsWith('.png') || !bismillah.width || !bismillah.height) {
+      throw new Error('Bismillah should render the optimized WebP with the original dimensioned PNG fallback: ' + JSON.stringify(bismillah));
+    }
+    console.log('PASS: Bismillah renders the lossless WebP with intrinsic dimensions and the original PNG fallback');
     try {
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
     const corePayloadShape=await page.evaluate(()=>{
