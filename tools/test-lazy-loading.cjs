@@ -130,9 +130,10 @@ async function waitFor(page, expression, label, timeout = 120000) {
         freshDedupAudit.duplicateIds.length || freshDedupAudit.duplicateHeadwordPos.length || freshDedupAudit.sourceLoss.length) {
       throw new Error('Fresh Term 03 unit is missing reviewed data or meanings: ' + JSON.stringify({audit:freshDedupAudit,missingLoadedSemantics}));
     }
+    const chapterSelectorVisible = await directPage.locator("#ch").isVisible();
+    if (!chapterSelectorVisible) throw new Error("A unit-scoped Term 03 home route must expose the chapter selector so learners can reach the other units.");
     await directPage.evaluate(() => {
       const select = document.getElementById("ch");
-      select.hidden = false;
       select.value = "2";
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });

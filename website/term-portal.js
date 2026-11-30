@@ -234,7 +234,7 @@
   $id("termNav").hidden=false;$id("activeTermTitle").textContent="TERM 0"+term+(term===3?" · PERSIAN":"");
   document.querySelectorAll('#termTabs [data-t="essays"]').forEach(x=>x.hidden=false);document.querySelectorAll('#termTabs [data-t="speeches"],#termTabs [data-t="khulasa"]').forEach(x=>x.hidden=!(term===2||term===3));
   tab=nextTab;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===tab));
-  bkSel.hidden=true;chSel.hidden=![ "cards","quiz","khulasa"].includes(tab);
+  bkSel.hidden=true;chSel.hidden=!(["cards","quiz","khulasa"].includes(tab)||(tab==="home"&&term===3&&window.TERM03_UNIT_CHUNK_MODE===true));
   deck=[];idx=0;flip=false;render();applyingRoute=false;
  }
  window.render=function(){
