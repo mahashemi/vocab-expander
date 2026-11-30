@@ -52,6 +52,8 @@ mode.setFilter("both");
 assert.equal(mode.eligible({fa:"صبر",en:"patience"}),true);
 assert.equal(mode.eligible({fa:"پدر",en:"father"}),true);
 assert.ok(mode.priority({fa:"صبر"})<mode.priority({fa:"پدر"}),"both mode ranks sound families before visual-only families");
+mode.setFilter("visual");
+assert.equal(mode.priority({fa:"صبر"}),mode.priority({fa:"پدر"}),"visual-only mode must not retain hidden sound-first ranking for words that also match a sound family");
 mode.setFilter("sound");
 const item={fa:"صبر",en:"patience",acceptedForms:["صبّر"],xf:"او با صبر منتظر ماند."};
 const house={fa:"خانه",en:"house",acceptedForms:["خانۀ"]};
