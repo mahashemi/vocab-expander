@@ -81,20 +81,25 @@ async function waitFor(page, expression, label, timeout = 120000) {
     const freshTermIsolation = await directPage.evaluate(() => ({ term1: typeof window.TERM1_DATA, term2: typeof window.TERM2_DATA }));
     if (freshTermIsolation.term1 !== 'undefined' || freshTermIsolation.term2 !== 'undefined') throw new Error('A direct Term 03 route downloaded unrelated Term 01/02 data: ' + JSON.stringify(freshTermIsolation));
     await waitFor(directPage, '!document.documentElement.classList.contains("route-boot") && document.querySelector(".term-welcome")', 'fresh Term 03 lesson renders before cross-term enrichment');
+    await waitFor(directPage, 'window.TERM03_SEMANTICS_READY === true', 'fresh Term 03 route completes its own trilingual enrichment');
     const semanticLoadOrder = await directPage.evaluate(() => {
       const marks = performance.getEntriesByName('vocab-term03-route-ready');
       const firstRouteReady = marks.length ? Math.min(...marks.map(mark => mark.startTime)) : null;
-      const names = ['semantic-meanings.js', 'term01-semantic-additions.js', 'term02-additional-semantics-01.js', 'term02-additional-semantics-02.js'];
-      const resources = performance.getEntriesByType('resource')
-        .filter(entry => names.some(name => new URL(entry.name).pathname.endsWith('/' + name)))
-        .map(entry => ({ name: new URL(entry.name).pathname.split('/').pop(), startTime: entry.startTime }));
-      return { firstRouteReady, resources };
+      const resources = performance.getEntriesByType('resource').map(entry => ({
+        name: new URL(entry.name).pathname.split('/').pop(),
+        startTime: entry.startTime
+      }));
+      return {
+        firstRouteReady,
+        compressed: resources.filter(resource => resource.name === 'term03-semantic-data.json.gz'),
+        legacy: resources.filter(resource => ['semantic-meanings.js','term01-semantic-additions.js','term02-additional-semantics-01.js','term02-additional-semantics-02.js','term03-additional-semantics-bundle.js'].includes(resource.name))
+      };
     });
-    if (semanticLoadOrder.firstRouteReady === null || semanticLoadOrder.resources.some(resource => resource.startTime < semanticLoadOrder.firstRouteReady)) {
-      throw new Error('Shared semantic dependencies loaded before the first Term 03 route render: ' + JSON.stringify(semanticLoadOrder));
+    if (semanticLoadOrder.firstRouteReady === null || semanticLoadOrder.compressed.length !== 1 ||
+        semanticLoadOrder.compressed[0].startTime < semanticLoadOrder.firstRouteReady || semanticLoadOrder.legacy.length) {
+      throw new Error('Modern Term 03 semantics must use one compressed bundle after first render: ' + JSON.stringify(semanticLoadOrder));
     }
-    console.log('PASS: shared semantic dependencies load after the first Term 03 route render');
-    await waitFor(directPage, 'window.TERM03_SEMANTICS_READY === true', 'fresh Term 03 route completes its own trilingual enrichment');
+    console.log('PASS: compressed Term 03 semantic bundle loads after the first route render');
     const isolatedAfterEnrichment = await directPage.evaluate(() => ({
       term1: typeof window.TERM1_DATA,
       term2: typeof window.TERM2_DATA,
@@ -123,16 +128,24 @@ async function waitFor(page, expression, label, timeout = 120000) {
     });
     await fallbackPage.goto(routeUrl('#/term/3/fa/chapter/1', { 'route-test': 'legacy-fallback' }), { waitUntil: 'domcontentloaded', timeout: 120000 });
     await waitFor(fallbackPage, 'window.TERM03_DEDUP_APPLIED === true && Array.isArray(window.TERM3_DATA) && window.TERM3_DATA.length > 1800', 'older-browser Term 03 source fallback loads the complete vocabulary');
+    await waitFor(fallbackPage, 'window.TERM03_SEMANTICS_READY === true', 'older-browser Term 03 semantic fallback restores all trilingual meanings');
     const fallbackDelivery = await fallbackPage.evaluate(() => {
       const names = performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname);
       return {
         data: names.some(name => name.endsWith('/term03-data.js')),
         additions: names.some(name => name.endsWith('/term03-lexicon-additions.js')),
-        compressed: names.some(name => name.endsWith('/term03-core-data.json.gz'))
+        compressed: names.some(name => name.endsWith('/term03-core-data.json.gz')),
+        sharedMeanings: names.some(name => name.endsWith('/semantic-meanings.js')),
+        term01Meanings: names.some(name => name.endsWith('/term01-semantic-additions.js')),
+        term02MeaningBatches: ['term02-additional-semantics-01.js','term02-additional-semantics-02.js'].every(file => names.some(name => name.endsWith('/' + file))),
+        term03Meanings: names.some(name => name.endsWith('/term03-additional-semantics-bundle.js')),
+        compressedMeanings: names.some(name => name.endsWith('/term03-semantic-data.json.gz'))
       };
     });
-    if (!fallbackDelivery.data || !fallbackDelivery.additions || fallbackDelivery.compressed) {
-      throw new Error('Browsers without DecompressionStream must use both canonical legacy sources: ' + JSON.stringify(fallbackDelivery));
+    if (!fallbackDelivery.data || !fallbackDelivery.additions || fallbackDelivery.compressed ||
+        !fallbackDelivery.sharedMeanings || !fallbackDelivery.term01Meanings ||
+        !fallbackDelivery.term02MeaningBatches || !fallbackDelivery.term03Meanings || fallbackDelivery.compressedMeanings) {
+      throw new Error('Browsers without DecompressionStream must use all canonical Term 03 data and semantic sources: ' + JSON.stringify(fallbackDelivery));
     }
     await fallbackPage.close();
     console.log('PASS: fresh Term 03 deep link and hard refresh retain complete trilingual dedup semantics');

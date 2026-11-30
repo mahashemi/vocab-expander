@@ -300,6 +300,8 @@ jobs:
           curl --fail --silent "$SITE_URL" > /dev/null
           node tools/build-term03-core-data-bundle.cjs
           node tools/test-term03-core-data-bundle.cjs
+          node tools/build-term03-semantic-bundle.cjs
+          node tools/test-term03-semantic-bundle.cjs
           node tools/build-learning-school-index.cjs
           node tools/test-learning-school-startup.cjs
           node tools/test-lazy-loading.cjs
@@ -334,6 +336,8 @@ jobs:
         run: |
           node tools/build-term03-core-data-bundle.cjs
           node tools/test-term03-core-data-bundle.cjs
+          node tools/build-term03-semantic-bundle.cjs
+          node tools/test-term03-semantic-bundle.cjs
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

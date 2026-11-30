@@ -11,7 +11,7 @@
     3: 2161
   });
 
-  const assetVersion = "20261130-term03-gzip-core-data";
+  const assetVersion = "20261130-term03-gzip-core-data-semantics";
   window.VOCAB_DATA_VERSION = assetVersion;
   const sharedSemanticScript = "semantic-meanings.js";
   const term01CoreScripts = [
@@ -109,6 +109,7 @@
   let learningIndexPromise = null;
   let term03SemanticsPromise = null;
   let term03CoreDataPromise = null;
+  let term03SemanticBundlePromise = null;
   let sharedTermAdditionsPromise = null;
   let allTermCorePromise = null;
 
@@ -169,6 +170,36 @@
       });
     }
     return term03CoreDataPromise;
+  }
+
+  async function loadTerm03SemanticBundle() {
+    if (!term03SemanticBundlePromise) {
+      term03SemanticBundlePromise = (async () => {
+        // Term 03's cross-term semantic dependencies are generated from the
+        // canonical source scripts and delivered as one compact data snapshot.
+        if (typeof DecompressionStream === "function" && typeof fetch === "function") {
+          try {
+            const url = new URL("term03-semantic-data.json.gz?v=" + assetVersion, document.baseURI);
+            const response = await fetch(url.href);
+            if (!response.ok || !response.body) throw new Error("Compressed Term 03 meanings are unavailable");
+            const payload = await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json();
+            if (!payload || !payload.semantics || typeof payload.semantics !== "object" || !payload.globals) {
+              throw new Error("Compressed Term 03 meanings have an invalid shape");
+            }
+            window.PERSIAN_SEMANTICS = Object.assign(window.PERSIAN_SEMANTICS || {}, payload.semantics);
+            Object.assign(window, payload.globals);
+            return;
+          } catch (error) {
+            console.warn("Compressed Term 03 meanings could not be used; falling back to source scripts.", error);
+          }
+        }
+        await loadTerm03SemanticBundle();
+      })().catch(error => {
+        term03SemanticBundlePromise = null;
+        throw error;
+      });
+    }
+    return term03SemanticBundlePromise;
   }
 
   async function ensureCoreTerms() {
