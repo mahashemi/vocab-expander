@@ -182,7 +182,7 @@
         const idTargets = new Map();
         for (const item of rows) {
           const originalFa = item._term03OriginalFa || item.fa;
-          const legacyIds = item._term03LegacyIds || ["3|" + item.unit + "|" + item.source + "|" + originalFa];
+          const legacyIds = item._term03LegacyIds || ["3|" + item.unit + "|" + item.source + "|" + item.fa];
           for (const legacy of legacyIds) {
             if (!idTargets.has(legacy)) idTargets.set(legacy, new Set());
             idTargets.get(legacy).add(item.id);
@@ -226,13 +226,17 @@
             window.PERSIAN_SEMANTICS = Object.assign(window.PERSIAN_SEMANTICS || {}, payload.coreSemantics);
             Object.assign(window, payload.globals);
             migrateTerm03Progress(payload.rows);
-            const pendingChecks = payload.plannedSemanticChecks.slice();
+            const plannedHeadwords = new Set(payload.plannedSemanticChecks);
+            const norm = value => String(value || "").normalize("NFKC")
+              .replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+              .replace(/[\\u064B-\\u065F\\u0670\\u0640\\u200c\\sـ]/g, "")
+              .trim();
             window.__refreshTerm03DedupSemanticAudit = () => {
               const semantics = window.PERSIAN_SEMANTICS || {};
-              const missing = pendingChecks.filter(fa => {
-                const meaning = semantics[fa];
-                return !meaning || !meaning.faMeaning || !meaning.enMeaning || !meaning.arMeaning;
-              });
+              const missing = window.TERM3_DATA
+                .filter(item => plannedHeadwords.has(norm(item._term03OriginalFa)) &&
+                  (!semantics[item.fa] || !semantics[item.fa].faMeaning || !semantics[item.fa].enMeaning || !semantics[item.fa].arMeaning))
+                .map(item => item.fa);
               if (window.TERM03_DEDUP_AUDIT) window.TERM03_DEDUP_AUDIT.missingSemantics = missing;
               return missing;
             };

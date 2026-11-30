@@ -349,7 +349,7 @@
   decisionMerges,expectedDecisionMerges:EXPECTED.decisionMerges,
   after:D.length,expectedAfter,idAliasCount,progressMigrated,
   distinctHeadwordGroups:[...finalByGroup].filter(([,refs])=>refs.filter(x=>!removed.has(x)).length>1).length,
-  missing,duplicateIds,duplicateHeadwordPos,missingSemantics,sourceLoss
+  missing,duplicateIds,duplicateHeadwordPos,missingSemantics,plannedSemanticHeadwords:[...plannedHeadwords],sourceLoss
  };
  // The route can render before supplementary semantic batches arrive. Recompute
  // this part of the audit after enrichment, using the same reviewed semantic map.

@@ -46,8 +46,8 @@ function buildPayload() {
     const serialized = JSON.stringify(value);
     if (serialized !== undefined) globals[key] = JSON.parse(serialized);
   }
-  const plannedSemanticChecks = Array.isArray(window.TERM03_DEDUP_AUDIT?.missingSemantics)
-    ? window.TERM03_DEDUP_AUDIT.missingSemantics.slice()
+  const plannedSemanticChecks = Array.isArray(window.TERM03_DEDUP_AUDIT?.plannedSemanticHeadwords)
+    ? window.TERM03_DEDUP_AUDIT.plannedSemanticHeadwords.slice()
     : [];
   return { version: 1, rows, coreSemantics, globals, plannedSemanticChecks };
 }

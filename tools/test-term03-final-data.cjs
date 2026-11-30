@@ -28,4 +28,6 @@ assert.equal(actual.globals.TERM03_DEDUP_APPLIED, true);
 assert.equal(actual.globals.TERM03_PAGE1_ADDITIONS.newCards, 39);
 assert.equal(actual.globals.TERM03_PAGE1_ADDITIONS.linkedCards, 77);
 assert.ok(Object.keys(actual.coreSemantics).length > 0);
+assert.ok(actual.plannedSemanticChecks.length > 0);
+assert.deepEqual(actual.plannedSemanticChecks, audit.plannedSemanticHeadwords);
 console.log("PASS: precomputed Term 03 snapshot exactly preserves all " + actual.rows.length + " final cards, audits, additions and core meanings.");
