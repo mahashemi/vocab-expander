@@ -12,7 +12,7 @@
  }
  function eligible(item){
   const letters=clusters(item?.fa).filter(ch=>/[\u0620-\u064a\u066e-\u06d3\u06fa-\u06fc]/.test(ch));
-  return !!(item?.fa&&!/[\\s\\u200c]/.test(item.fa)&&String(item.en||item.sem?.enMeaning||"").trim()&&letters.length>=3&&letters.length===clusters(item.fa).length);
+  return !!(item?.fa&&!/[\s\u200c]/.test(item.fa)&&String(item.en||item.sem?.enMeaning||"").trim()&&letters.length>=3&&letters.length===clusters(item.fa).length);
  }
  function createPrompt(item){
   const chars=clusters(item.fa),letterIndexes=chars.map((ch,index)=>/[\u0620-\u064a\u066e-\u06d3\u06fa-\u06fc]/.test(ch)?index:-1).filter(index=>index>=0);
