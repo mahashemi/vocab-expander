@@ -134,13 +134,17 @@
    results.innerHTML=hits.map((x,i)=>'<button type="button" class="global-search-result" data-result="'+i+'"><span class="global-result-top"><b class="fa" lang="fa">'+esc(x.label)+'</b><span class="global-result-kind">'+esc(x.kind)+' · Term '+String(x.bk).padStart(2,"0")+'</span></span><span class="global-result-tr">'+esc(x.tr)+'</span><span class="global-result-meaning">'+esc(x.meaning)+(x.forms?" · "+esc(x.forms):"")+'</span><span class="global-result-source">'+esc(x.source||"Source lesson not recorded")+(x.ch?" · Dars "+x.ch:"")+'</span></button>').join("");
    results.querySelectorAll("[data-result]").forEach(btn=>btn.onclick=async()=>{
     const x=hits[Number(btn.dataset.result)];if(!x)return;
-    if(x.kind==="Verb Treasury"){activeTerm=null;$id("termNav").hidden=true;await window.ensureAllTermsLoaded();if(window.openVerbSearch)await window.openVerbSearch(x.label);else await window.gotoTab("verbs");return}
-    // Open the exact canonical search record in the shared modal. Keep the
-    // portal, query, result list and scroll position untouched.
-    if(window.openSharedVocabularyCard){
-     window.openSharedVocabularyCard(x.id,btn,x.record,true,{items:hits,index:Number(btn.dataset.result)});
+    // Search results must never navigate away from the portal. The shared
+    // modal is normally created by vocabulary-link features inside a term;
+    // global search also runs on the portal, so initialise it on first use.
+    if(typeof window.openSharedVocabularyCard!=="function"&&typeof window.ensureSharedVocabularyModal==="function"){
+     window.ensureSharedVocabularyModal();
+    }
+    if(typeof window.openSharedVocabularyCard==="function"){
+     const opened=window.openSharedVocabularyCard(x.id,btn,x.record,true,{items:hits,index:Number(btn.dataset.result)});
+     if(!opened)meta.textContent="This result could not be opened as a vocabulary card. Please retry.";
     }else{
-     meta.textContent="The vocabulary card is not ready yet. Please refresh and try again.";
+     meta.textContent="The flashcard modal could not be initialised. Please refresh and try again.";
     }
    });
   };
