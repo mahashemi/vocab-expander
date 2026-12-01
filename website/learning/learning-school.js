@@ -219,7 +219,7 @@
   const trySuggested=$("#learningTryRecommended");if(trySuggested)trySuggested.disabled=false;
   $("#learningAnswer").disabled=true;$("#learningCheck").disabled=true;$("#learningHint").disabled=true;$("#learningNext").disabled=false;
   const sem=current.sem||{};
-  const details=meaningMode
+  const details=["meaning-recall","reverse-meaning"].includes(mode)
    ?'<div class="semantic-feedback"><p dir="rtl" lang="fa"><b>فارسی:</b> '+esc(sem.faMeaning||current.fa)+'</p><p dir="ltr" lang="en"><b>English:</b> '+esc(sem.enMeaning||current.en||"")+'</p><p dir="rtl" lang="ar"><b>العربية:</b> '+esc(sem.arMeaning||"")+'</p></div>'
    :mode==="imla-school"?'<div class="semantic-feedback"><p dir="ltr" lang="en"><b>Meaning:</b> '+esc(current.en||sem.enMeaning||"")+'</p><p dir="ltr" lang="en"><b>Letter family:</b> <bdi dir="rtl" lang="fa">'+esc(prompt.group.label)+'</bdi> — '+esc(prompt.group.note)+'</p>'+(prompt.example?'<p dir="ltr" lang="en"><b>Source example:</b> <bdi dir="rtl" lang="fa">'+esc(prompt.example)+'</bdi></p>':"")+'<p dir="ltr" lang="en"><b>Why:</b> Persian homophones cannot be reliably distinguished by sound alone; the word meaning and established spelling identify the correct form.</p></div>'
    :'<div dir="ltr" lang="en">'+esc(current.tr||"")+' · '+esc(current.en||"")+'</div>'+(sem.arMeaning?'<div dir="rtl" lang="ar"><bdi dir="ltr" lang="en">Arabic:</bdi> '+esc(sem.arMeaning)+'</div>':"")
