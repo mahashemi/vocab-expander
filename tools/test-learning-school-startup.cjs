@@ -256,7 +256,13 @@ async function waitFor(page, expression, label, timeout = 60000) {
     // source-backed history in each term. Reload after seeding so the app's
     // persisted-history index is rebuilt exactly as it is for a returning learner.
     const seededCount = await page.evaluate(() => {
-      const rows = (window.LEARNING_SCHOOL_DATA?.rows || []).filter(row =>
+      const sourceRows = window.LEARNING_SCHOOL_DATA?.rows || [];
+      const canonicalRows = window.VocabLearningManifest.selectPracticeRows(
+        sourceRows,
+        window.LEARNING_SCHOOL_DATA?.aliasIndex,
+        'all'
+      );
+      const rows = canonicalRows.filter(row =>
         window.VocabImla?.eligible?.(row, {}) &&
         window.VocabImlaSchool?.eligible?.(row, {})
       );
