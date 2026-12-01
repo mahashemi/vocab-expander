@@ -469,6 +469,30 @@ async function waitFor(page, expression, label, timeout = 60000) {
     }
     console.log('Learning School mobile 3G/4x timing: core ready ' + Math.round(mobileStartup.coreReady) + ' ms; first exercise ' + Math.round(mobileStartup.firstExercise) + ' ms; queue/render after core ' + Math.max(0, Math.round(mobileStartup.firstExercise - mobileStartup.coreReady)) + ' ms');
     console.log('PASS: mobile first exercise appears from the static index without full term or semantic bundles');
+
+    await mobilePage.locator('[data-mode="letter-sequence"]').click();
+    await mobilePage.waitForSelector('.letter-sequence-tiles [data-sequence-tile]', { timeout: 30000 });
+    const mobileSequence = await mobilePage.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      tiles: document.querySelectorAll('.letter-sequence-tiles [data-sequence-tile]').length,
+      actionbar: !!document.querySelector('.learning-actionbar')
+    }));
+    if (mobileSequence.width > mobileSequence.viewport + 1 || mobileSequence.tiles < 3 || !mobileSequence.actionbar) {
+      throw new Error('Mobile Letter Sequence layout overflows or is incomplete: ' + JSON.stringify(mobileSequence));
+    }
+    await mobilePage.locator('[data-mode="reverse-meaning"]').click();
+    await mobilePage.waitForSelector('.learning-question #learningAnswer[dir="rtl"]', { timeout: 30000 });
+    const mobileReverse = await mobilePage.evaluate(() => ({
+      cue: document.querySelector('.learning-meaning')?.textContent?.trim() || '',
+      answerDirection: document.querySelector('#learningAnswer')?.dir,
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth
+    }));
+    if (!mobileReverse.cue || mobileReverse.answerDirection !== 'rtl' || mobileReverse.width > mobileReverse.viewport + 1) {
+      throw new Error('Mobile reverse retrieval is incomplete or overflows: ' + JSON.stringify(mobileReverse));
+    }
+    console.log('PASS: new Letter Sequence and reverse retrieval modes render without mobile horizontal overflow');
     await mobileCdp.detach();
     await mobileContext.close();
 
