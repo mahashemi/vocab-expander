@@ -218,13 +218,23 @@
   checked=true;record(result);updateReadiness(current);
   const trySuggested=$("#learningTryRecommended");if(trySuggested)trySuggested.disabled=false;
   $("#learningAnswer").disabled=true;$("#learningCheck").disabled=true;$("#learningHint").disabled=true;$("#learningNext").disabled=false;
-  const sem=current.sem||{};
-  const details=["meaning-recall","reverse-meaning"].includes(mode)
-   ?'<div class="semantic-feedback"><p dir="rtl" lang="fa"><b>فارسی:</b> '+esc(sem.faMeaning||current.fa)+'</p><p dir="ltr" lang="en"><b>English:</b> '+esc(sem.enMeaning||current.en||"")+'</p><p dir="rtl" lang="ar"><b>العربية:</b> '+esc(sem.arMeaning||"")+'</p></div>'
-   :mode==="imla-school"?'<div class="semantic-feedback"><p dir="ltr" lang="en"><b>Meaning:</b> '+esc(current.en||sem.enMeaning||"")+'</p><p dir="ltr" lang="en"><b>Letter family:</b> <bdi dir="rtl" lang="fa">'+esc(prompt.group.label)+'</bdi> — '+esc(prompt.group.note)+'</p>'+(prompt.example?'<p dir="ltr" lang="en"><b>Source example:</b> <bdi dir="rtl" lang="fa">'+esc(prompt.example)+'</bdi></p>':"")+'<p dir="ltr" lang="en"><b>Why:</b> Persian homophones cannot be reliably distinguished by sound alone; the word meaning and established spelling identify the correct form.</p></div>'
-   :'<div dir="ltr" lang="en">'+esc(current.tr||"")+' · '+esc(current.en||"")+'</div>'+(sem.arMeaning?'<div dir="rtl" lang="ar"><bdi dir="ltr" lang="en">Arabic:</bdi> '+esc(sem.arMeaning)+'</div>':"")
+  const semanticMarkup=()=>{
+   const sem=current.sem||{},loaded=!!window.LEARNING_SCHOOL_SEMANTICS_READY;
+   const arabic=sem.arMeaning||(loaded?"No reviewed Arabic meaning is recorded for this item.":"Arabic meaning has not been loaded yet.");
+   return '<div class="semantic-feedback" id="learningSemanticDetails"><p dir="rtl" lang="fa"><b>فارسی:</b> '+esc(sem.faMeaning||current.fa)+'</p><p dir="ltr" lang="en"><b>English:</b> '+esc(sem.enMeaning||current.en||"")+'</p><p dir="rtl" lang="ar"><b>العربية:</b> '+esc(arabic)+'</p>'+(sem.faMeaning||sem.enMeaning||sem.arMeaning?'<p dir="ltr" lang="en"><b>Transliteration:</b> '+esc(current.tr||"")+'</p>':"")+'</div>'+(!loaded&&typeof window.ensureLearningSemantics==="function"?'<button type="button" id="learningLoadSemantics">Load verified trilingual meanings</button>':"");
+  };
+  const details=semanticMarkup()+(mode==="imla-school"?'<div class="semantic-feedback"><p dir="ltr" lang="en"><b>Letter family:</b> <bdi dir="rtl" lang="fa">'+esc(prompt.group.label)+'</bdi> — '+esc(prompt.group.note)+'</p>'+(prompt.example?'<p dir="ltr" lang="en"><b>Source example:</b> <bdi dir="rtl" lang="fa">'+esc(prompt.example)+'</bdi></p>':"")+'<p dir="ltr" lang="en"><b>Why:</b> Persian homophones cannot be reliably distinguished by sound alone; the word meaning and established spelling identify the correct form.</p></div>':"");
+  const sourceValues=[...(Array.isArray(current.sources)?current.sources:[]),current.source].map(value=>typeof value==="string"?value:(value&&typeof value==="object"?(value.source||value.id||value.code||""):"")).filter(Boolean);
+  const sourceRefs=[...new Set(sourceValues.map(String))];
+  const provenance='<div class="learning-provenance"><b>Source provenance</b><p>Term 0'+esc(current.bk)+' · Dars '+esc(current.ch)+' · '+esc(sourceRefs.join(" · ")||"Source reference not recorded in this index")+'</p>'+(current.xf?'<p dir="rtl" lang="fa"><b>Source example:</b> '+esc(current.xf)+'</p>':"")+(current.xt?'<p dir="ltr" lang="en"><b>Transliteration:</b> '+esc(current.xt)+'</p>':"")+(current.xe?'<p dir="ltr" lang="en"><b>Translation:</b> '+esc(current.xe)+'</p>':"")+'</div>';
   const diagnostics=(result.errorDetails||[]).slice(0,4).map(x=>x.position+': '+(x.expected||"∅")+' → '+(x.actual||"∅")).join(" · ");
-  $("#learningFeedback").innerHTML='<div class="learning-feedback '+(result.correct?"correct":"incorrect")+'"><b>'+(result.correct?"آفرین! Correct":"Not quite · Let’s learn it")+'</b><div class="fa" lang="fa" dir="rtl">'+esc(current.fa)+'</div>'+details+(result.correct?'<p>Good retrieval. Your next review interval is '+reviewFor(current).intervalDays+' day(s).</p>':'<p>Review the answer, then continue. Error pattern: '+esc((result.errorTypes||[]).join(", ")||"not classified")+'</p>'+(diagnostics?'<p>Letter-level feedback: '+esc(diagnostics)+'</p>':""))+'<p><button type="button" id="learningFeedbackCard">Open vocabulary card</button></p></div>';
+  $("#learningFeedback").innerHTML='<div class="learning-feedback '+(result.correct?"correct":"incorrect")+'"><b>'+(result.correct?"آفرین! Correct":"Not quite · Let’s learn it")+'</b><div class="fa" lang="fa" dir="rtl">'+esc(current.fa)+'</div>'+details+provenance+(result.correct?'<p>Good retrieval. Your next review interval is '+reviewFor(current).intervalDays+' day(s).</p>':'<p>Review the answer, then continue. Error pattern: '+esc((result.errorTypes||[]).join(", ")||"not classified")+'</p>'+(diagnostics?'<p>Letter-level feedback: '+esc(diagnostics)+'</p>':""))+'<p><button type="button" id="learningFeedbackCard">Open vocabulary card</button></p></div>';
+  const loadSemantics=$("#learningLoadSemantics");
+  if(loadSemantics)loadSemantics.onclick=async()=>{
+   loadSemantics.disabled=true;loadSemantics.textContent="Loading verified meanings…";
+   try{await window.ensureLearningSemantics();const node=$("#learningSemanticDetails");if(node)node.outerHTML=semanticMarkup().replace(/<button[\\s\\S]*$/,"");}
+   catch(error){loadSemantics.disabled=false;loadSemantics.textContent="Could not load meanings · Retry";}
+  };
   const feedbackCard=$("#learningFeedbackCard");if(feedbackCard)feedbackCard.onclick=()=>window.openSharedVocabularyCard?.(current.id,feedbackCard,current);
  }
  function hint(){if(checked||!current)return;const text=modes[mode].hint(current,prompt,hints);hints++;const el=$("#learningFeedback");el.innerHTML='<div class="mut learning-hint" dir="auto">'+esc(text)+'</div>';const b=$("#learningHint");b.textContent="Hint · "+hints}
