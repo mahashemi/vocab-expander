@@ -151,6 +151,19 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Reverse meaning-to-Persian retrieval UI is incomplete: ' + JSON.stringify(reverseState));
     }
     console.log('PASS: Reverse Meaning Retrieval presents a trilingual cue and expects a Persian answer');
+    await page.locator('#learningAnswer').fill('جواب نامعتبر');
+    await page.locator('#learningCheck').click();
+    await page.waitForSelector('#learningFeedback .semantic-feedback', { timeout: 10000 });
+    const reverseFeedback = await page.evaluate(() => ({
+      persian: !!document.querySelector('.semantic-feedback [lang="fa"]'),
+      english: !!document.querySelector('.semantic-feedback [lang="en"]'),
+      arabic: !!document.querySelector('.semantic-feedback [lang="ar"]'),
+      nextEnabled: !document.querySelector('#learningNext')?.disabled
+    }));
+    if (!reverseFeedback.persian || !reverseFeedback.english || !reverseFeedback.arabic || !reverseFeedback.nextEnabled) {
+      throw new Error('Reverse retrieval did not provide complete trilingual feedback: ' + JSON.stringify(reverseFeedback));
+    }
+    console.log('PASS: Reverse retrieval answer checking provides Persian, English and Arabic feedback');
 
     await page.locator('[data-mode="imla-school"]').click();
     await waitFor(page, '!!document.querySelector(".imla-family") && !!document.querySelector(".learning-actionbar")', 'Shared Persian Spelling School renders with its letter-family guide and action bar');
