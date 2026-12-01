@@ -197,7 +197,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     const readinessBefore=await page.locator('#learningReadiness').getAttribute('data-status');
     if(readinessBefore!=='new') throw new Error('A never-practised item should begin as not assessed: '+readinessBefore);
     const suggestedMode=await page.locator('#learningTryRecommended').getAttribute('data-recommended-mode');
-    if(!['imla','imla-school','skip-gram','meaning-recall-en','meaning-recall-ar'].includes(suggestedMode)) throw new Error('No eligible suggested exercise was rendered: '+suggestedMode);
+    if(!['imla','imla-school','skip-gram','letter-sequence','meaning-recall-en','meaning-recall-ar','reverse-meaning-en','reverse-meaning-ar'].includes(suggestedMode)) throw new Error('No eligible suggested exercise was rendered: '+suggestedMode);
     if(!(await page.locator('#learningTryRecommended').isDisabled())) throw new Error('A suggested mode must not interrupt an unanswered exercise');
     await page.locator('#learningCheck').click();
     await page.waitForSelector('#learningFeedback .learning-feedback', { timeout: 10000 });
