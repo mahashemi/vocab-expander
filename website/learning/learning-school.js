@@ -232,7 +232,7 @@
   const loadSemantics=$("#learningLoadSemantics");
   if(loadSemantics)loadSemantics.onclick=async()=>{
    loadSemantics.disabled=true;loadSemantics.textContent="Loading verified meanings…";
-   try{await window.ensureLearningSemantics();const node=$("#learningSemanticDetails");if(node)node.outerHTML=semanticMarkup().replace(/<button[\\s\\S]*$/,"");}
+   try{await window.ensureLearningSemantics();const node=$("#learningSemanticDetails");if(node)node.outerHTML=semanticMarkup();loadSemantics.remove();}
    catch(error){loadSemantics.disabled=false;loadSemantics.textContent="Could not load meanings · Retry";}
   };
   const feedbackCard=$("#learningFeedbackCard");if(feedbackCard)feedbackCard.onclick=()=>window.openSharedVocabularyCard?.(current.id,feedbackCard,current);
