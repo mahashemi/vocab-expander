@@ -172,7 +172,7 @@
   const instruction=mode==="meaning-recall"?(meaningLanguage==="en"?"Write the English meaning":"اكتب المعنى بالعربية"):reverseMode?(meaningLanguage==="en"?"Write the Persian word for this meaning":"واژهٔ فارسیِ این معنی را بنویسید"):sequenceMode?"Put the Persian letters in the correct order":(mode==="imla-school"?"Persian spelling · sound, shape and meaning":"Recall the Persian spelling");
   const context=reverseMode?"":(current.xf||"");
   const placeholder=mode==="meaning-recall"?(meaningLanguage==="en"?"Type the English meaning…":"المعنى بالعربية…"):"پاسخ را اینجا بنویسید…";
-  const direction=mode==="meaning-recall"&&meaningLanguage==="ar"?"rtl":"auto";
+  const direction=mode==="meaning-recall"&&meaningLanguage==="ar"?"rtl":reverseMode?"rtl":"auto";
   const spelling=mode==="imla-school"?prompt:null;
   let challenge="";
   if(sequenceMode)challenge='<p class="imla-instruction">Tap letters in the correct order, or type the complete Persian word. Each tile can be used once; use Undo or Clear to correct your sequence.</p><div class="imla-tiles letter-sequence-tiles" role="group" aria-label="Shuffled Persian letter tiles">'+prompt.tiles.map(tile=>'<button type="button" class="imla-tile" data-sequence-tile="'+tile.id+'" aria-label="Letter '+esc(tile.ch)+'">'+esc(tile.ch)+'</button>').join("")+'</div><div class="row"><button type="button" id="sequenceUndo">Undo</button><button type="button" id="sequenceClear">Clear</button></div><label for="learningAnswer">Build the Persian word</label><input id="learningAnswer" class="learning-answer" dir="rtl" lang="fa" autocomplete="off" placeholder="حروف را به ترتیب بچینید" '+(checked?"disabled":"")+'>';
