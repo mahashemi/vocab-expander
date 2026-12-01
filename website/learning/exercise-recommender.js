@@ -1,6 +1,6 @@
 (function(root){
  "use strict";
- const ORDER=["imla-school","imla","skip-gram","meaning-recall-en","meaning-recall-ar"];
+ const ORDER=["imla-school","imla","letter-sequence","skip-gram","reverse-meaning-en","reverse-meaning-ar","meaning-recall-en","meaning-recall-ar"];
  const SPELLING_ERRORS=new Set(["omission","insertion","substitution","transposition","spacing-or-zwnj"]);
  function recommend(item,events,eligibleModes){
   const eligible=new Set((Array.isArray(eligibleModes)?eligibleModes:[]).map(value=>String(typeof value==="string"?value:value?.id||"")).filter(Boolean));
