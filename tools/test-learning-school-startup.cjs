@@ -119,6 +119,52 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
     console.log('PASS: Imla and Skip-gram remain available after semantic enrichment');
 
+    await page.locator('[data-mode="letter-sequence"]').click();
+    await page.waitForSelector('.letter-sequence-tiles [data-sequence-tile]', { timeout: 10000 });
+    const sequenceState = await page.evaluate(() => ({
+      tileCount: document.querySelectorAll('.letter-sequence-tiles [data-sequence-tile]').length,
+      answerDirection: document.querySelector('#learningAnswer')?.dir,
+      hasUndo: !!document.querySelector('#sequenceUndo'),
+      hasClear: !!document.querySelector('#sequenceClear'),
+      allSingleLetters: [...document.querySelectorAll('.letter-sequence-tiles [data-sequence-tile]')].every(button => Array.from(button.textContent.trim()).length > 0)
+    }));
+    if (sequenceState.tileCount < 3 || sequenceState.answerDirection !== 'rtl' || !sequenceState.hasUndo || !sequenceState.hasClear || !sequenceState.allSingleLetters) {
+      throw new Error('Letter Sequence UI is incomplete: ' + JSON.stringify(sequenceState));
+    }
+    await page.locator('.letter-sequence-tiles [data-sequence-tile]').first().click();
+    if (!(await page.locator('#learningAnswer').inputValue())) throw new Error('Letter tile did not enter the answer');
+    await page.locator('#sequenceUndo').click();
+    if (await page.locator('#learningAnswer').inputValue()) throw new Error('Letter Sequence undo did not clear the selected tile');
+    console.log('PASS: Letter Sequence renders Persian grapheme tiles with tap, Undo and Clear');
+
+    await page.locator('[data-mode="reverse-meaning"]').click();
+    await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
+    const reverseState = await page.evaluate(() => ({
+      cue: document.querySelector('.learning-meaning')?.textContent?.trim() || '',
+      cueLanguage: document.querySelector('.learning-meaning')?.getAttribute('lang'),
+      cueDirection: document.querySelector('.learning-meaning')?.dir,
+      answerDirection: document.querySelector('#learningAnswer')?.dir,
+      languageControlVisible: getComputedStyle(document.querySelector('#learningMeaningControls')).display !== 'none',
+      feedbackModesRegistered: typeof window.VocabReverseMeaning?.validate === 'function'
+    }));
+    if (!reverseState.cue || !['en','ar'].includes(reverseState.cueLanguage) || !['ltr','rtl'].includes(reverseState.cueDirection) || reverseState.answerDirection !== 'rtl' || !reverseState.languageControlVisible || !reverseState.feedbackModesRegistered) {
+      throw new Error('Reverse meaning-to-Persian retrieval UI is incomplete: ' + JSON.stringify(reverseState));
+    }
+    console.log('PASS: Reverse Meaning Retrieval presents a trilingual cue and expects a Persian answer');
+    await page.locator('#learningAnswer').fill('جواب نامعتبر');
+    await page.locator('#learningCheck').click();
+    await page.waitForSelector('#learningFeedback .semantic-feedback', { timeout: 10000 });
+    const reverseFeedback = await page.evaluate(() => ({
+      persian: !!document.querySelector('.semantic-feedback [lang="fa"]'),
+      english: !!document.querySelector('.semantic-feedback [lang="en"]'),
+      arabic: !!document.querySelector('.semantic-feedback [lang="ar"]'),
+      nextEnabled: !document.querySelector('#learningNext')?.disabled
+    }));
+    if (!reverseFeedback.persian || !reverseFeedback.english || !reverseFeedback.arabic || !reverseFeedback.nextEnabled) {
+      throw new Error('Reverse retrieval did not provide complete trilingual feedback: ' + JSON.stringify(reverseFeedback));
+    }
+    console.log('PASS: Reverse retrieval answer checking provides Persian, English and Arabic feedback');
+
     await page.locator('[data-mode="imla-school"]').click();
     await waitFor(page, '!!document.querySelector(".imla-family") && !!document.querySelector(".learning-actionbar")', 'Shared Persian Spelling School renders with its letter-family guide and action bar');
     const spellingUx = await page.evaluate(() => ({
@@ -164,7 +210,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     const readinessBefore=await page.locator('#learningReadiness').getAttribute('data-status');
     if(readinessBefore!=='new') throw new Error('A never-practised item should begin as not assessed: '+readinessBefore);
     const suggestedMode=await page.locator('#learningTryRecommended').getAttribute('data-recommended-mode');
-    if(!['imla','imla-school','skip-gram','meaning-recall-en','meaning-recall-ar'].includes(suggestedMode)) throw new Error('No eligible suggested exercise was rendered: '+suggestedMode);
+    if(!['imla','imla-school','skip-gram','letter-sequence','meaning-recall-en','meaning-recall-ar','reverse-meaning-en','reverse-meaning-ar'].includes(suggestedMode)) throw new Error('No eligible suggested exercise was rendered: '+suggestedMode);
     if(!(await page.locator('#learningTryRecommended').isDisabled())) throw new Error('A suggested mode must not interrupt an unanswered exercise');
     await page.locator('#learningCheck').click();
     await page.waitForSelector('#learningFeedback .learning-feedback', { timeout: 10000 });
@@ -436,6 +482,30 @@ async function waitFor(page, expression, label, timeout = 60000) {
     }
     console.log('Learning School mobile 3G/4x timing: core ready ' + Math.round(mobileStartup.coreReady) + ' ms; first exercise ' + Math.round(mobileStartup.firstExercise) + ' ms; queue/render after core ' + Math.max(0, Math.round(mobileStartup.firstExercise - mobileStartup.coreReady)) + ' ms');
     console.log('PASS: mobile first exercise appears from the static index without full term or semantic bundles');
+
+    await mobilePage.locator('[data-mode="letter-sequence"]').click();
+    await mobilePage.waitForSelector('.letter-sequence-tiles [data-sequence-tile]', { timeout: 30000 });
+    const mobileSequence = await mobilePage.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      tiles: document.querySelectorAll('.letter-sequence-tiles [data-sequence-tile]').length,
+      actionbar: !!document.querySelector('.learning-actionbar')
+    }));
+    if (mobileSequence.width > mobileSequence.viewport + 1 || mobileSequence.tiles < 3 || !mobileSequence.actionbar) {
+      throw new Error('Mobile Letter Sequence layout overflows or is incomplete: ' + JSON.stringify(mobileSequence));
+    }
+    await mobilePage.locator('[data-mode="reverse-meaning"]').click();
+    await mobilePage.waitForSelector('.learning-question #learningAnswer[dir="rtl"]', { timeout: 30000 });
+    const mobileReverse = await mobilePage.evaluate(() => ({
+      cue: document.querySelector('.learning-meaning')?.textContent?.trim() || '',
+      answerDirection: document.querySelector('#learningAnswer')?.dir,
+      width: document.documentElement.scrollWidth,
+      viewport: window.innerWidth
+    }));
+    if (!mobileReverse.cue || mobileReverse.answerDirection !== 'rtl' || mobileReverse.width > mobileReverse.viewport + 1) {
+      throw new Error('Mobile reverse retrieval is incomplete or overflows: ' + JSON.stringify(mobileReverse));
+    }
+    console.log('PASS: new Letter Sequence and reverse retrieval modes render without mobile horizontal overflow');
     await mobileCdp.detach();
     await mobileContext.close();
 
