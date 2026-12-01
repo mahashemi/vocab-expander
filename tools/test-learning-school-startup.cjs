@@ -257,31 +257,31 @@ async function waitFor(page, expression, label, timeout = 60000) {
     // persisted-history index is rebuilt exactly as it is for a returning learner.
     const seededCount = await page.evaluate(() => {
       const sourceRows = window.LEARNING_SCHOOL_DATA?.rows || [];
-      const canonicalRows = window.VocabLearningManifest.selectPracticeRows(
-        sourceRows,
-        window.LEARNING_SCHOOL_DATA?.aliasIndex,
-        'all'
-      );
-      const rows = canonicalRows.filter(row =>
-        window.VocabImla?.eligible?.(row, {}) &&
-        window.VocabImlaSchool?.eligible?.(row, {})
-      );
-      if (!rows.length) throw new Error('No source-backed Imla + Spelling School rows were eligible');
+      const aliasIndex = window.LEARNING_SCHOOL_DATA?.aliasIndex;
       const now = Date.now();
-      const seeded = rows.map((row, index) => ({
-        itemId: window.VocabLearningManifest.identityForRow(row),
-        legacyId: row.id,
-        modeId: 'imla',
-        occurredAt: new Date(now - rows.length + index).toISOString(),
-        correct: false,
-        response: '',
-        errorTypes: ['substitution'],
-        errorPositions: [],
-        errorDetails: [],
-        hintsUsed: 0,
-        elapsedMs: 1000,
-        promptVersion: 1
-      }));
+      const seeded = [];
+      for (const term of [1, 2, 3]) {
+        const canonicalRows = window.VocabLearningManifest.selectPracticeRows(sourceRows, aliasIndex, term);
+        const rows = canonicalRows.filter(row =>
+          window.VocabImla?.eligible?.(row, {}) &&
+          window.VocabImlaSchool?.eligible?.(row, {})
+        );
+        if (!rows.length) throw new Error('No source-backed Imla + Spelling School rows were eligible for Term ' + term);
+        rows.forEach((row, index) => seeded.push({
+          itemId: window.VocabLearningManifest.identityForRow(row),
+          legacyId: row.id,
+          modeId: 'imla',
+          occurredAt: new Date(now - seeded.length - rows.length + index).toISOString(),
+          correct: false,
+          response: '',
+          errorTypes: ['substitution'],
+          errorPositions: [],
+          errorDetails: [],
+          hintsUsed: 0,
+          elapsedMs: 1000,
+          promptVersion: 1
+        }));
+      }
       const key = 'vocab_learning_attempts_v1';
       const prior = JSON.parse(localStorage.getItem(key) || '[]');
       localStorage.setItem(key, JSON.stringify(prior.concat(seeded)));
