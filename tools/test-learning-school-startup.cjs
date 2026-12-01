@@ -43,11 +43,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
     const corePayloadShape=await page.evaluate(()=>{
       const rows=window.LEARNING_SCHOOL_DATA?.rows||[];
-      const allowed=new Set(['id','bk','ch','fa','tr','en','pos','xf','xt','xe','acceptedForms']);
+      const allowed=new Set(['id','bk','ch','fa','tr','en','pos','xf','xt','xe','acceptedForms','source','sources']);
       const fields=[...new Set(rows.flatMap(row=>Object.keys(row)))];
-      return {rows:rows.length,required:rows.every(row=>row.id&&row.fa&&Number(row.bk)>0&&Number(row.ch)>=0),unexpected:fields.filter(field=>!allowed.has(field)),fields};
+      return {rows:rows.length,required:rows.every(row=>row.id&&row.fa&&Number(row.bk)>0&&Number(row.ch)>=0),provenanceRows:rows.filter(row=>row.source||(Array.isArray(row.sources)&&row.sources.length)).length,unexpected:fields.filter(field=>!allowed.has(field)),fields};
     });
-    if(!corePayloadShape.rows||!corePayloadShape.required||corePayloadShape.unexpected.length){
+    if(!corePayloadShape.rows||!corePayloadShape.required||corePayloadShape.provenanceRows<2500||corePayloadShape.unexpected.length){
       throw new Error('Learning School hot-path rows contain missing or unnecessary fields: '+JSON.stringify(corePayloadShape));
     }
     console.log('PASS: Learning School initial index contains only validated hot-path fields');
@@ -164,6 +164,15 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Reverse retrieval did not provide complete trilingual feedback: ' + JSON.stringify(reverseFeedback));
     }
     console.log('PASS: Reverse retrieval answer checking provides Persian, English and Arabic feedback');
+    const provenanceState = await page.evaluate(() => ({
+      text: document.querySelector('.learning-provenance')?.innerText || '',
+      sourceMissing: (document.querySelector('.learning-provenance')?.innerText || '').includes('Source reference not recorded'),
+      languages: ['fa','en','ar'].every(language => !!document.querySelector('.learning-semantic-feedback [lang="' + language + '"]'))
+    }));
+    if (!provenanceState.text.includes('Term 0') || !provenanceState.text.includes('Dars') || provenanceState.sourceMissing || !provenanceState.languages) {
+      throw new Error('Learning feedback is missing exact source provenance or trilingual meanings: ' + JSON.stringify(provenanceState));
+    }
+    console.log('PASS: all learning modes expose source provenance and trilingual meaning feedback');
 
     await page.locator('[data-mode="imla-school"]').click();
     await waitFor(page, '!!document.querySelector(".imla-family") && !!document.querySelector(".learning-actionbar")', 'Shared Persian Spelling School renders with its letter-family guide and action bar');
