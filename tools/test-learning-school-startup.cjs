@@ -91,6 +91,28 @@ async function waitFor(page, expression, label, timeout = 60000) {
     console.log('Learning School timing: core ready ' + Math.round(startup.coreReady) + ' ms; first exercise ' + Math.round(startup.firstExercise) + ' ms; queue/render after core ' + Math.max(0, Math.round(startup.firstExercise - startup.coreReady)) + ' ms');
     console.log('PASS: first exercise appears from the static three-term index without loading any full term bundles or optional meanings');
 
+    await page.locator('#learningAnswer').fill('جواب نامعتبر');
+    await page.locator('#learningCheck').click();
+    await page.waitForSelector('#learningLoadSemantics', { timeout: 10000 });
+    const lazyFeedbackBefore = await page.evaluate(() => ({
+      hasProvenance: !!document.querySelector('.learning-provenance'),
+      hasLazyMeaningAction: !!document.querySelector('#learningLoadSemantics'),
+      semanticReady: !!window.LEARNING_SCHOOL_SEMANTICS_READY
+    }));
+    if (!lazyFeedbackBefore.hasProvenance || !lazyFeedbackBefore.hasLazyMeaningAction || lazyFeedbackBefore.semanticReady) {
+      throw new Error('First-answer feedback should expose provenance and an explicit lazy meaning action: ' + JSON.stringify(lazyFeedbackBefore));
+    }
+    await page.locator('#learningLoadSemantics').click();
+    await waitFor(page, 'window.LEARNING_SCHOOL_SEMANTICS_READY === true', 'feedback action loads verified trilingual meanings on demand');
+    const lazyFeedbackAfter = await page.evaluate(() => ({
+      actionRemoved: !document.querySelector('#learningLoadSemantics'),
+      arabic: document.querySelector('#learningSemanticDetails [lang="ar"]')?.textContent || ''
+    }));
+    if (!lazyFeedbackAfter.actionRemoved || lazyFeedbackAfter.arabic.includes('has not been loaded yet')) {
+      throw new Error('Lazy trilingual enrichment did not replace the placeholder and remove its action: ' + JSON.stringify(lazyFeedbackAfter));
+    }
+    console.log('PASS: lazy semantic feedback enriches the existing answer without leaving the Learning School');
+
     await page.locator('[data-mode="meaning-recall"]').click();
     await waitFor(page, 'window.LEARNING_SCHOOL_SEMANTICS_READY === true', 'Meaning Recall loads the complete trilingual semantic layer');
     const coverage = await page.evaluate(() => {
