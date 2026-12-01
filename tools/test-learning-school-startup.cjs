@@ -119,6 +119,39 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
     console.log('PASS: Imla and Skip-gram remain available after semantic enrichment');
 
+    await page.locator('[data-mode="letter-sequence"]').click();
+    await page.waitForSelector('.letter-sequence-tiles [data-sequence-tile]', { timeout: 10000 });
+    const sequenceState = await page.evaluate(() => ({
+      tileCount: document.querySelectorAll('.letter-sequence-tiles [data-sequence-tile]').length,
+      answerDirection: document.querySelector('#learningAnswer')?.dir,
+      hasUndo: !!document.querySelector('#sequenceUndo'),
+      hasClear: !!document.querySelector('#sequenceClear'),
+      allSingleLetters: [...document.querySelectorAll('.letter-sequence-tiles [data-sequence-tile]')].every(button => Array.from(button.textContent.trim()).length > 0)
+    }));
+    if (sequenceState.tileCount < 3 || sequenceState.answerDirection !== 'rtl' || !sequenceState.hasUndo || !sequenceState.hasClear || !sequenceState.allSingleLetters) {
+      throw new Error('Letter Sequence UI is incomplete: ' + JSON.stringify(sequenceState));
+    }
+    await page.locator('.letter-sequence-tiles [data-sequence-tile]').first().click();
+    if (!(await page.locator('#learningAnswer').inputValue())) throw new Error('Letter tile did not enter the answer');
+    await page.locator('#sequenceUndo').click();
+    if (await page.locator('#learningAnswer').inputValue()) throw new Error('Letter Sequence undo did not clear the selected tile');
+    console.log('PASS: Letter Sequence renders Persian grapheme tiles with tap, Undo and Clear');
+
+    await page.locator('[data-mode="reverse-meaning"]').click();
+    await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
+    const reverseState = await page.evaluate(() => ({
+      cue: document.querySelector('.learning-meaning')?.textContent?.trim() || '',
+      cueLanguage: document.querySelector('.learning-meaning')?.getAttribute('lang'),
+      cueDirection: document.querySelector('.learning-meaning')?.dir,
+      answerDirection: document.querySelector('#learningAnswer')?.dir,
+      languageControlVisible: getComputedStyle(document.querySelector('#learningMeaningControls')).display !== 'none',
+      feedbackModesRegistered: typeof window.VocabReverseMeaning?.validate === 'function'
+    }));
+    if (!reverseState.cue || !['en','ar'].includes(reverseState.cueLanguage) || !['ltr','rtl'].includes(reverseState.cueDirection) || reverseState.answerDirection !== 'rtl' || !reverseState.languageControlVisible || !reverseState.feedbackModesRegistered) {
+      throw new Error('Reverse meaning-to-Persian retrieval UI is incomplete: ' + JSON.stringify(reverseState));
+    }
+    console.log('PASS: Reverse Meaning Retrieval presents a trilingual cue and expects a Persian answer');
+
     await page.locator('[data-mode="imla-school"]').click();
     await waitFor(page, '!!document.querySelector(".imla-family") && !!document.querySelector(".learning-actionbar")', 'Shared Persian Spelling School renders with its letter-family guide and action bar');
     const spellingUx = await page.evaluate(() => ({
