@@ -8,6 +8,10 @@
 })();
 </script>
 <meta name="description" content="A source-based Persian learning library for Terms 01–03: vocabulary, grammar, reading, writing and speaking practice.">
+<!-- Persian typeface: load the variable Vazirmatn family; local/system fallbacks keep text readable if the font CDN is unavailable. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap" rel="stylesheet">
 <title>Vocab Expander · Persian Terms 01–03</title>
 
 <style>
@@ -138,10 +142,13 @@ main{max-width:1120px;padding:28px 24px 16px}.site-head{margin-bottom:26px}.bran
 
 /* Persian learning typography: graceful Naskh/Vazirmatn fallbacks, tuned for long-form reading. */
 :root{--fa-reading-font:"Vazirmatn","Noto Naskh Arabic UI","Noto Naskh Arabic","Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif}
-.fa,.writing-wrap .fa-block,.writing-wrap .khulasa-lines,.writing-wrap textarea{
+.fa,[dir="rtl"],[lang="fa"],.writing-wrap .fa-block,.writing-wrap .khulasa-lines,.writing-wrap textarea{
  font-family:var(--fa-reading-font);font-weight:450;font-kerning:normal;
  font-feature-settings:"kern","liga","calt";text-rendering:optimizeLegibility
 }
+/* Keep Persian/Arabic copy comfortable in dense lists, result cards and form fields. */
+.fa,.writing-wrap .fa-block,.writing-wrap .khulasa-lines{font-synthesis:none}
+[dir="rtl"]{letter-spacing:0}
 .writing-wrap .fa-block{font-size:clamp(1.08rem,1.45vw,1.24rem);line-height:2.2;letter-spacing:0}
 .writing-wrap .model-sample{font-size:1.2rem;line-height:2.25;padding:16px 18px;background:linear-gradient(135deg,rgba(39,102,91,.045),transparent);border-right:3px solid var(--gold);border-radius:10px}
 .writing-wrap .khulasa-lines{font-size:clamp(1.08rem,1.45vw,1.22rem);line-height:2.25;padding-right:25px}
