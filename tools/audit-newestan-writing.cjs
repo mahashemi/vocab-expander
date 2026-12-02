@@ -113,7 +113,7 @@ const n304Titles=["اعتیاد","استفادهٔ بیش از حد از شبک�
 assert.equal((n304Bank.match(/\{title:/g)||[]).length,14,"N3-04 must offer fourteen distinct essay choices");
 for(const title of n304Titles)assert(n304Bank.includes(title),"Missing N3-04 essay topic: "+title);
 assert(chapterGuideSource.includes('<details class="newestan-guide-practice"><summary>'),"N3-04 topic cards must be collapsible to keep the long topic bank scannable");
-assert(chapterGuideSource.includes('data-essay-topic="'+'),"N3-04 topic notes must retain per-topic local persistence");
+assert(chapterGuideSource.includes('data-essay-topic="'),"N3-04 topic notes must retain per-topic local persistence");
 
 const term03Ui=require("node:fs").readFileSync(path.join(__dirname,"../website/term03-newestan-standalone.js"),"utf8");
 const term12Ui=require("node:fs").readFileSync(path.join(__dirname,"../website/newestan-writing-ui.js"),"utf8");
