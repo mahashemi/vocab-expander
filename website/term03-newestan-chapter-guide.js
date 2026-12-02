@@ -1,6 +1,7 @@
 /* Source-aligned Term 03 Newestan chapter outcomes and guided practice.
    The OCR-derived curriculum is kept separate from the original textbook text.
-   Each chapter has one short formative task; the learner can reveal feedback immediately. */
+   Each chapter has one short formative task; the learner can reveal feedback immediately.
+   N3-04 also offers a varied, curated essay-topic bank with distinct causes, effects and solutions. */
 (()=>{
  const chapters={
   1:{title:"Paragraph structure and punctuation",fa:"ساختار بند و نشانه‌گذاری",outcomes:["تشخیص جملهٔ موضوع، جمله‌های پشتیبان و جملهٔ پایانی","نوشتن یک بند دربارهٔ یک موضوع واحد","استفادهٔ درست از تورفتگی و نشانه‌های اصلی نگارشی"],example:{fa:"برای یادگیری زبان فارسی تمرین لازم است. من هر روز واژه‌ها را مرور می‌کنم و با دوستانم گفت‌وگو می‌کنم. بنابراین، تمرین روزانه به پیشرفت من کمک می‌کند.",en:"Topic sentence → supporting sentences → closing sentence."},task:"در بند نمونه، کدام جمله نقش جملهٔ موضوع را دارد؟",options:["برای یادگیری زبان فارسی تمرین لازم است.","من هر روز واژه‌ها را مرور می‌کنم.","بنابراین، تمرین روزانه به پیشرفت من کمک می‌کند."],answer:0,why:"جملهٔ نخست، ایدهٔ اصلی بند را معرفی می‌کند؛ جملهٔ دوم آن را توضیح می‌دهد و جملهٔ سوم بند را جمع‌بندی می‌کند.",activity:"پس از پاسخ، یک بند سه‌جمله‌ای دربارهٔ «اهمیت مطالعه» بنویسید و نقش هر جمله را مشخص کنید.",source:"N3-01 · OCR pp. 4–6"},
