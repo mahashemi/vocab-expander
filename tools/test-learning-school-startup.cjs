@@ -261,30 +261,36 @@ async function waitFor(page, expression, label, timeout = 60000) {
       const now = Date.now();
       const seeded = [];
       for (const term of [1, 2, 3]) {
-        const canonicalRows = window.VocabLearningManifest.selectPracticeRows(sourceRows, aliasIndex, term);
-        const rows = canonicalRows.filter(row =>
+        // Seed from each original source row using the same stable source key
+        // used by canonicalItemId() when it resolves a live practice row.
+        // Using the merged representative row's display ID here can select a
+        // different legacy alias than the live row and leave the UI with no
+        // matching history for its current canonical item.
+        const rows = sourceRows.filter(row =>
+          Number(row.bk) === term &&
           window.VocabImla?.eligible?.(row, {}) &&
           window.VocabImlaSchool?.eligible?.(row, {})
         );
         if (!rows.length) throw new Error('No source-backed Imla + Spelling School rows were eligible for Term ' + term);
-        rows.forEach((row, index) => seeded.push({
-          itemId: (() => {
-            const resolved = window.VocabLearningIdentity.resolveLegacyId(aliasIndex, String(row.id));
-            if (resolved.status !== 'resolved') throw new Error('Could not resolve canonical practice identity for ' + row.id);
-            return resolved.itemId;
-          })(),
-          legacyId: row.id,
-          modeId: 'imla',
-          occurredAt: new Date(now - seeded.length - rows.length + index).toISOString(),
-          correct: false,
-          response: '',
-          errorTypes: ['substitution'],
-          errorPositions: [],
-          errorDetails: [],
-          hintsUsed: 0,
-          elapsedMs: 1000,
-          promptVersion: 1
-        }));
+        rows.forEach((row, index) => {
+          const sourceId = window.VocabLearningManifest.legacyStableKey(String(row.id), String(row.fa));
+          const resolved = window.VocabLearningIdentity.resolveLegacyId(aliasIndex, sourceId);
+          if (resolved.status !== 'resolved') throw new Error('Could not resolve canonical source identity for ' + sourceId);
+          seeded.push({
+            itemId: resolved.itemId,
+            legacyId: sourceId,
+            modeId: 'imla',
+            occurredAt: new Date(now + seeded.length + index).toISOString(),
+            correct: false,
+            response: '',
+            errorTypes: ['substitution'],
+            errorPositions: [],
+            errorDetails: [],
+            hintsUsed: 0,
+            elapsedMs: 1000,
+            promptVersion: 1
+          });
+        });
       }
       const key = 'vocab_learning_attempts_v1';
       const prior = JSON.parse(localStorage.getItem(key) || '[]');
