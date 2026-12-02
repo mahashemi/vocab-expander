@@ -269,7 +269,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
         if (!row) return null;
         return {
           legacyId: row.id,
-          itemId: window.VocabLearningManifest.identityForRow(row),
+          itemId: window.LEARNING_SCHOOL_DATA?.aliasIndex?.aliases?.[String(row.id)] || window.LEARNING_SCHOOL_DATA?.aliasIndex?.aliases?.[window.VocabLearningManifest.legacyStableKey(String(row.id), String(row.fa))] || '',
           headword: row.fa
         };
       }, term);
