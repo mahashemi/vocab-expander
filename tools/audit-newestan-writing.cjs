@@ -180,3 +180,13 @@ assert(portalSource.includes("window.syncVocabRoute=syncRoute;"),"Newestan selec
 assert(portalSource.includes("window.syncVocabRoute=syncRoute;"),"Newestan selector must be able to synchronize the lesson deep link");
 assert(term01Ui.includes("window.__vocabRouteLesson=selectedLesson;essays();if(window.syncVocabRoute)window.syncVocabRoute()"),"Term 01/02 Newestan selector must persist the selected lesson to the URL");
 assert(term03Ui.includes("window.__vocabRouteLesson=selected;essays();if(window.syncVocabRoute)window.syncVocabRoute()"),"Term 03 Newestan selector must persist the selected lesson to the URL");
+
+
+// Term 03 Khulasa: Chapter 09 includes the requested stress-management writing prompt and model.
+require("../website/term03-khulasa.js");
+const stressKhulasa=(global.TERM3_KHULASA||[]).find(row=>row.ch===9);
+assert(stressKhulasa,"Missing Term 03 Chapter 09 Khulasa record");
+assert.equal(stressKhulasa.assignment,"روش مدیریت استرس در زندگی خود");
+assert(stressKhulasa.model&&stressKhulasa.model.length>=300,"Chapter 09 must include a developed Persian model summary");
+for(const phrase of ["برنامه‌ای واقع‌بینانه","گفت‌وگو","ورزش","نماز، دعا و ذکر","استراحت"]){assert(stressKhulasa.model.includes(phrase),"Chapter 09 stress-management model is missing: "+phrase);}
+assert.equal(stressKhulasa.lines.length,6,"Chapter 09 must retain its six source-grounded lesson points");
