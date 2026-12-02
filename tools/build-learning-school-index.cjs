@@ -60,12 +60,12 @@ const outputDir = path.resolve(__dirname, '..', 'website', 'learning', 'data');
           else if ((target[key] === null || target[key] === undefined || target[key] === '') && value) target[key] = value;
         }
       }
-      // Hot-path rows contain only fields used to render/check the first exercise
-      // and open its shared trilingual card. Full OCR/source rows are never modified;
-      // provenance and editorial metadata remain in the original term datasets.
+      // Hot-path rows contain only fields used to render/check the first exercise,
+      // open its shared trilingual card, and show compact source provenance.
+      // Full OCR/source rows are never modified; only source IDs are carried here.
       const coreFields = [
         'id', 'bk', 'ch', 'fa', 'tr', 'en', 'pos',
-        'xf', 'xt', 'xe', 'acceptedForms'
+        'xf', 'xt', 'xe', 'acceptedForms', 'source', 'sources'
       ];
       const coreRows = rows.map(row => {
         const canonicalId = aliases[String(row.id)] ||

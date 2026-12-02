@@ -43,11 +43,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
     const corePayloadShape=await page.evaluate(()=>{
       const rows=window.LEARNING_SCHOOL_DATA?.rows||[];
-      const allowed=new Set(['id','bk','ch','fa','tr','en','pos','xf','xt','xe','acceptedForms']);
+      const allowed=new Set(['id','bk','ch','fa','tr','en','pos','xf','xt','xe','acceptedForms','source','sources']);
       const fields=[...new Set(rows.flatMap(row=>Object.keys(row)))];
-      return {rows:rows.length,required:rows.every(row=>row.id&&row.fa&&Number(row.bk)>0&&Number(row.ch)>=0),unexpected:fields.filter(field=>!allowed.has(field)),fields};
+      return {rows:rows.length,required:rows.every(row=>row.id&&row.fa&&Number(row.bk)>0&&Number(row.ch)>=0),provenanceRows:rows.filter(row=>row.source||(Array.isArray(row.sources)&&row.sources.length)).length,unexpected:fields.filter(field=>!allowed.has(field)),fields};
     });
-    if(!corePayloadShape.rows||!corePayloadShape.required||corePayloadShape.unexpected.length){
+    if(!corePayloadShape.rows||!corePayloadShape.required||corePayloadShape.provenanceRows<2500||corePayloadShape.unexpected.length){
       throw new Error('Learning School hot-path rows contain missing or unnecessary fields: '+JSON.stringify(corePayloadShape));
     }
     console.log('PASS: Learning School initial index contains only validated hot-path fields');
@@ -90,6 +90,28 @@ async function waitFor(page, expression, label, timeout = 60000) {
     }
     console.log('Learning School timing: core ready ' + Math.round(startup.coreReady) + ' ms; first exercise ' + Math.round(startup.firstExercise) + ' ms; queue/render after core ' + Math.max(0, Math.round(startup.firstExercise - startup.coreReady)) + ' ms');
     console.log('PASS: first exercise appears from the static three-term index without loading any full term bundles or optional meanings');
+
+    await page.locator('#learningAnswer').fill('جواب نامعتبر');
+    await page.locator('#learningCheck').click();
+    await page.waitForSelector('#learningLoadSemantics', { timeout: 10000 });
+    const lazyFeedbackBefore = await page.evaluate(() => ({
+      hasProvenance: !!document.querySelector('.learning-provenance'),
+      hasLazyMeaningAction: !!document.querySelector('#learningLoadSemantics'),
+      semanticReady: !!window.LEARNING_SCHOOL_SEMANTICS_READY
+    }));
+    if (!lazyFeedbackBefore.hasProvenance || !lazyFeedbackBefore.hasLazyMeaningAction || lazyFeedbackBefore.semanticReady) {
+      throw new Error('First-answer feedback should expose provenance and an explicit lazy meaning action: ' + JSON.stringify(lazyFeedbackBefore));
+    }
+    await page.locator('#learningLoadSemantics').click();
+    await waitFor(page, 'window.LEARNING_SCHOOL_SEMANTICS_READY === true', 'feedback action loads verified trilingual meanings on demand');
+    const lazyFeedbackAfter = await page.evaluate(() => ({
+      actionRemoved: !document.querySelector('#learningLoadSemantics'),
+      arabic: document.querySelector('#learningSemanticDetails [lang="ar"]')?.textContent || ''
+    }));
+    if (!lazyFeedbackAfter.actionRemoved || lazyFeedbackAfter.arabic.includes('has not been loaded yet')) {
+      throw new Error('Lazy trilingual enrichment did not replace the placeholder and remove its action: ' + JSON.stringify(lazyFeedbackAfter));
+    }
+    console.log('PASS: lazy semantic feedback enriches the existing answer without leaving the Learning School');
 
     await page.locator('[data-mode="meaning-recall"]').click();
     await waitFor(page, 'window.LEARNING_SCHOOL_SEMANTICS_READY === true', 'Meaning Recall loads the complete trilingual semantic layer');
@@ -164,6 +186,15 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Reverse retrieval did not provide complete trilingual feedback: ' + JSON.stringify(reverseFeedback));
     }
     console.log('PASS: Reverse retrieval answer checking provides Persian, English and Arabic feedback');
+    const provenanceState = await page.evaluate(() => ({
+      text: document.querySelector('.learning-provenance')?.innerText || '',
+      sourceMissing: (document.querySelector('.learning-provenance')?.innerText || '').includes('Source reference not recorded'),
+      languages: ['fa','en','ar'].every(language => !!document.querySelector('.learning-semantic-feedback [lang="' + language + '"]'))
+    }));
+    if (!provenanceState.text.includes('Term 0') || !provenanceState.text.includes('Dars') || provenanceState.sourceMissing || !provenanceState.languages) {
+      throw new Error('Learning feedback is missing exact source provenance or trilingual meanings: ' + JSON.stringify(provenanceState));
+    }
+    console.log('PASS: all learning modes expose source provenance and trilingual meaning feedback');
 
     await page.locator('[data-mode="imla-school"]').click();
     await waitFor(page, '!!document.querySelector(".imla-family") && !!document.querySelector(".learning-actionbar")', 'Shared Persian Spelling School renders with its letter-family guide and action bar');
@@ -221,47 +252,59 @@ async function waitFor(page, expression, label, timeout = 60000) {
     console.log('PASS: Shared spelling mode supports check/feedback/next without scrolling to a separate control row');
 
 
-    // Exercise recommendation selection and the real Try action with seeded,
-    // source-backed history in each term. Reload after seeding so the app's
-    // persisted-history index is rebuilt exactly as it is for a returning learner.
-    const seededCount = await page.evaluate(() => {
-      const rows = (window.LEARNING_SCHOOL_DATA?.rows || []).filter(row =>
-        window.VocabImla?.eligible?.(row, {}) &&
-        window.VocabImlaSchool?.eligible?.(row, {})
-      );
-      if (!rows.length) throw new Error('No source-backed Imla + Spelling School rows were eligible');
-      const now = Date.now();
-      const seeded = rows.map((row, index) => ({
-        itemId: window.VocabLearningManifest.identityForRow(row),
-        legacyId: row.id,
-        modeId: 'imla',
-        occurredAt: new Date(now - rows.length + index).toISOString(),
-        correct: false,
-        response: '',
-        errorTypes: ['substitution'],
-        errorPositions: [],
-        errorDetails: [],
-        hintsUsed: 0,
-        elapsedMs: 1000,
-        promptVersion: 1
-      }));
-      const key = 'vocab_learning_attempts_v1';
-      const prior = JSON.parse(localStorage.getItem(key) || '[]');
-      localStorage.setItem(key, JSON.stringify(prior.concat(seeded)));
-      return seeded.length;
-    });
-    if (seededCount < 100) throw new Error('Expected substantial seeded history across the three terms; got ' + seededCount);
-    await page.reload({ waitUntil: 'load', timeout: 120000 });
-    await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
+    // Exercise recommendation selection and the real Try action on an item
+    // that is eligible for BOTH Imla and the default sound-first Spelling
+    // School. The first Imla row may contain no sound-family letter at all;
+    // such a row correctly cannot recommend Spelling School.
     for (const term of [1, 2, 3]) {
+      await page.evaluate(() => localStorage.removeItem('vocab_learning_attempts_v1'));
+      await page.reload({ waitUntil: 'load', timeout: 120000 });
+      await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
+      const targetIdentity = await page.evaluate(term => {
+        const row = (window.LEARNING_SCHOOL_DATA?.rows || []).find(item =>
+          Number(item.bk) === Number(term) &&
+          window.VocabImla?.eligible?.(item, {}) &&
+          window.VocabImlaSchool?.eligible?.(item, {})
+        );
+        if (!row) return null;
+        return {
+          legacyId: row.id,
+          itemId: window.LEARNING_SCHOOL_DATA?.aliasIndex?.aliases?.[String(row.id)] || window.LEARNING_SCHOOL_DATA?.aliasIndex?.aliases?.[window.VocabLearningManifest.legacyStableKey(String(row.id), String(row.fa))] || '',
+          headword: row.fa
+        };
+      }, term);
+      if (!targetIdentity?.legacyId || !targetIdentity?.itemId) {
+        throw new Error('Term ' + term + ' has no item eligible for both Imla and default sound-first Spelling School');
+      }
+      await page.evaluate(identity => {
+        localStorage.setItem('vocab_learning_attempts_v1', JSON.stringify([{
+          itemId: identity.itemId,
+          legacyId: identity.legacyId,
+          modeId: 'imla',
+          occurredAt: new Date(Date.now() - 1000).toISOString(),
+          correct: false,
+          response: '',
+          errorTypes: ['substitution'],
+          errorPositions: [],
+          errorDetails: [],
+          hintsUsed: 0,
+          elapsedMs: 1000,
+          promptVersion: 1
+        }]));
+      }, targetIdentity);
+      await page.reload({ waitUntil: 'load', timeout: 120000 });
+      await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
       await page.locator('[data-mode="imla"]').click();
       await page.locator('#learningTerm').selectOption(String(term));
-      await page.locator('#learningQueue').selectOption('all');
       await page.locator('#learningQueue').selectOption('weak');
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 10000 });
-      const recommended = await page.locator('#learningTryRecommended').getAttribute('data-recommended-mode');
-      if (recommended !== 'imla-school') {
-        throw new Error('Term ' + term + ' should recommend Spelling School for seeded substitution errors; got ' + recommended);
+      const recommendation = await page.locator('#learningTryRecommended').getAttribute('data-recommended-mode');
+      const selectedIdentity = await page.locator('.learning-question').evaluate(node => ({
+        legacyId: node.dataset.currentLegacyId,
+        itemId: node.dataset.currentCanonicalId
+      }));
+      if (recommendation !== 'imla-school' || selectedIdentity.itemId !== targetIdentity.itemId) {
+        throw new Error('Term ' + term + ' should recommend Spelling School for the exact seeded eligible item; got ' + recommendation + '; seeded=' + JSON.stringify(targetIdentity) + '; selected=' + JSON.stringify(selectedIdentity));
       }
       await page.locator('#learningAnswer').fill('not-the-answer');
       await page.locator('#learningCheck').click();
@@ -274,7 +317,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
         document.querySelector('[data-mode="imla-school"]')?.classList.contains('pri') &&
         !!document.querySelector('.learning-question #learningAnswer')
       , null, { timeout: 10000 });
-      console.log('PASS: Term ' + String(term).padStart(2, '0') + ' seeded spelling evidence recommends and opens Spelling School');
+      console.log('PASS: Term ' + String(term).padStart(2, '0') + ' exact eligible spelling evidence recommends and opens Spelling School');
     }
 
     // Seed the two meaning-retrieval languages and Skip-gram independently.

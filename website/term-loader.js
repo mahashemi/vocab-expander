@@ -11,7 +11,7 @@
     3: 2161
   });
 
-  const assetVersion = "20261130-term03-unit-chunks-v2";
+  const assetVersion = "20261201-learning-feedback-v1";
   window.VOCAB_DATA_VERSION = assetVersion;
   const sharedSemanticScript = "semantic-meanings.js";
   const term01CoreScripts = [
