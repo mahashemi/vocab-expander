@@ -40,6 +40,7 @@ on:
       - "study-materials/dars/term-03/**"
       - "tools/audit-term03.cjs"
       - "tools/audit-term03-dedup.cjs"
+      - "tools/audit-newestan-writing.cjs"
       - "tools/report-term03-fa3-page1-gaps.cjs"
       - "tools/report-term03-kh3-n3-sh3-page1-gaps.cjs"
       - "tools/report-term03-fa3-reading-gaps.cjs"
