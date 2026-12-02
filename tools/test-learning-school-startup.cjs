@@ -252,35 +252,36 @@ async function waitFor(page, expression, label, timeout = 60000) {
     console.log('PASS: Shared spelling mode supports check/feedback/next without scrolling to a separate control row');
 
 
-    // Exercise recommendation selection and the real Try action using the
-    // exact current canonical item, rather than trying to infer its identity
-    // from a separately grouped source-row fixture.
+    // Exercise recommendation selection and the real Try action on an item
+    // that is eligible for BOTH Imla and the default sound-first Spelling
+    // School. The first Imla row may contain no sound-family letter at all;
+    // such a row correctly cannot recommend Spelling School.
     for (const term of [1, 2, 3]) {
-      // Earlier browser scenarios deliberately record mistakes. Clear that
-      // synthetic history so this exact-item recommendation test has only
-      // the one seeded event and cannot select a different pre-existing weak
-      // item from the queue.
       await page.evaluate(() => localStorage.removeItem('vocab_learning_attempts_v1'));
       await page.reload({ waitUntil: 'load', timeout: 120000 });
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
-      await page.locator('[data-mode="imla"]').click();
-      await page.locator('#learningTerm').selectOption(String(term));
-      await page.locator('#learningQueue').selectOption('all');
-      const currentIdentity = await page.locator('.learning-question').evaluate(node => ({
-        legacyId: node.dataset.currentLegacyId,
-        itemId: node.dataset.currentCanonicalId
-      }));
-      if (!currentIdentity.legacyId || !currentIdentity.itemId) {
-        throw new Error('Term ' + term + ' did not expose a canonical current-item identity');
+      const targetIdentity = await page.evaluate(term => {
+        const row = (window.LEARNING_SCHOOL_DATA?.rows || []).find(item =>
+          Number(item.bk) === Number(term) &&
+          window.VocabImla?.eligible?.(item, {}) &&
+          window.VocabImlaSchool?.eligible?.(item, {})
+        );
+        if (!row) return null;
+        return {
+          legacyId: row.id,
+          itemId: window.VocabLearningManifest.identityForRow(row),
+          headword: row.fa
+        };
+      }, term);
+      if (!targetIdentity?.legacyId || !targetIdentity?.itemId) {
+        throw new Error('Term ' + term + ' has no item eligible for both Imla and default sound-first Spelling School');
       }
-      await page.evaluate(({ identity, term }) => {
-        const key = 'vocab_learning_attempts_v1';
-        const prior = JSON.parse(localStorage.getItem(key) || '[]');
-        prior.push({
+      await page.evaluate(identity => {
+        localStorage.setItem('vocab_learning_attempts_v1', JSON.stringify([{
           itemId: identity.itemId,
           legacyId: identity.legacyId,
           modeId: 'imla',
-          occurredAt: new Date(Date.now() + 1000).toISOString(),
+          occurredAt: new Date(Date.now() - 1000).toISOString(),
           correct: false,
           response: '',
           errorTypes: ['substitution'],
@@ -289,9 +290,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
           hintsUsed: 0,
           elapsedMs: 1000,
           promptVersion: 1
-        });
-        localStorage.setItem(key, JSON.stringify(prior));
-      }, { identity: currentIdentity, term });
+        }]));
+      }, targetIdentity);
       await page.reload({ waitUntil: 'load', timeout: 120000 });
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
       await page.locator('[data-mode="imla"]').click();
@@ -303,8 +303,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
         legacyId: node.dataset.currentLegacyId,
         itemId: node.dataset.currentCanonicalId
       }));
-      if (recommendation !== 'imla-school' || selectedIdentity.itemId !== currentIdentity.itemId) {
-        throw new Error('Term ' + term + ' should recommend Spelling School for the exact seeded item; got ' + recommendation + '; seeded=' + JSON.stringify(currentIdentity) + '; selected=' + JSON.stringify(selectedIdentity));
+      if (recommendation !== 'imla-school' || selectedIdentity.itemId !== targetIdentity.itemId) {
+        throw new Error('Term ' + term + ' should recommend Spelling School for the exact seeded eligible item; got ' + recommendation + '; seeded=' + JSON.stringify(targetIdentity) + '; selected=' + JSON.stringify(selectedIdentity));
       }
       await page.locator('#learningAnswer').fill('not-the-answer');
       await page.locator('#learningCheck').click();
@@ -317,7 +317,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
         document.querySelector('[data-mode="imla-school"]')?.classList.contains('pri') &&
         !!document.querySelector('.learning-question #learningAnswer')
       , null, { timeout: 10000 });
-      console.log('PASS: Term ' + String(term).padStart(2, '0') + ' exact-item spelling evidence recommends and opens Spelling School');
+      console.log('PASS: Term ' + String(term).padStart(2, '0') + ' exact eligible spelling evidence recommends and opens Spelling School');
     }
 
     // Seed the two meaning-retrieval languages and Skip-gram independently.
