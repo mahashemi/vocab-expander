@@ -268,7 +268,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
         );
         if (!rows.length) throw new Error('No source-backed Imla + Spelling School rows were eligible for Term ' + term);
         rows.forEach((row, index) => seeded.push({
-          itemId: window.VocabLearningManifest.identityForRow(row),
+          itemId: (() => {
+            const resolved = window.VocabLearningIdentity.resolveLegacyId(aliasIndex, String(row.id));
+            if (resolved.status !== 'resolved') throw new Error('Could not resolve canonical practice identity for ' + row.id);
+            return resolved.itemId;
+          })(),
           legacyId: row.id,
           modeId: 'imla',
           occurredAt: new Date(now - seeded.length - rows.length + index).toISOString(),
