@@ -103,6 +103,18 @@ assert(index.includes("const picker=document.getElementById(\"newestanLesson\")"
 assert(!index.includes("پس از تطبیق کامل با درس‌های منبع"),"Term 01 placeholder must be removed");
 assert(index.includes("if(activeTerm===1||activeTerm===2){v.innerHTML=window.renderNewestanTerm1(lesson);window.bindNewestanWorkshop();return}"),"Terms 01 and 02 Newestan tabs must be standalone and route-aware");
 assert(index.includes("if(activeTerm===3){v.innerHTML=window.renderNewestanTerm3(lesson);window.bindNewestanTerm3();return}"),"Term 03 Newestan tab must be standalone and route-aware");
+
+const chapterGuideSource=require("node:fs").readFileSync(path.join(__dirname,"../website/term03-newestan-chapter-guide.js"),"utf8");
+const n304Start=chapterGuideSource.indexOf("essayTopics:[");
+const n304End=chapterGuideSource.indexOf("essayScaffold:[",n304Start);
+assert(n304Start>=0&&n304End>n304Start,"N3-04 must retain its dedicated social-issue essay bank");
+const n304Bank=chapterGuideSource.slice(n304Start,n304End);
+const n304Titles=["اعتیاد","استفادهٔ بیش از حد از شبکه‌های اجتماعی","کاهش صمیمیت و ارتباط خانوادگی","فساد اداری و رشوه‌خواری","استفادهٔ بی‌رویه از پلاستیک","اسراف در مصرف آب و برق","تقلب در امتحان و بی‌صداقتی آموزشی","شایعه‌پراکنی و نشر اخبار نادرست","رانندگی خطرناک و بی‌توجهی به قوانین","مصرف‌گرایی و خرید غیرضروری","آلودگی صوتی در شهرها","تبعیض و نابرابری در فرصت‌ها","بیکاری جوانان","خشونت و پرخاشگری در جامعه"];
+assert.equal((n304Bank.match(/\{title:/g)||[]).length,14,"N3-04 must offer fourteen distinct essay choices");
+for(const title of n304Titles)assert(n304Bank.includes(title),"Missing N3-04 essay topic: "+title);
+assert(chapterGuideSource.includes('<details class="newestan-guide-practice"><summary>'),"N3-04 topic cards must be collapsible to keep the long topic bank scannable");
+assert(chapterGuideSource.includes('data-essay-topic="'+'),"N3-04 topic notes must retain per-topic local persistence");
+
 const term03Ui=require("node:fs").readFileSync(path.join(__dirname,"../website/term03-newestan-standalone.js"),"utf8");
 const term12Ui=require("node:fs").readFileSync(path.join(__dirname,"../website/newestan-writing-ui.js"),"utf8");
 assert(term03Ui.includes("newestan-lesson-picker")&&term12Ui.includes("newestan-lesson-picker"),"All Newestan terms must use the prominent lesson navigator");
