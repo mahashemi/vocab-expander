@@ -256,6 +256,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
     // exact current canonical item, rather than trying to infer its identity
     // from a separately grouped source-row fixture.
     for (const term of [1, 2, 3]) {
+      // Earlier browser scenarios deliberately record mistakes. Clear that
+      // synthetic history so this exact-item recommendation test has only
+      // the one seeded event and cannot select a different pre-existing weak
+      // item from the queue.
+      await page.evaluate(() => localStorage.removeItem('vocab_learning_attempts_v1'));
       await page.reload({ waitUntil: 'load', timeout: 120000 });
       await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
       await page.locator('[data-mode="imla"]').click();
