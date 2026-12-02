@@ -110,7 +110,7 @@ const n304End=chapterGuideSource.indexOf("essayScaffold:[",n304Start);
 assert(n304Start>=0&&n304End>n304Start,"N3-04 must retain its dedicated social-issue essay bank");
 const n304Bank=chapterGuideSource.slice(n304Start,n304End);
 const n304Titles=["اعتیاد","استفادهٔ بیش از حد از شبکه‌های اجتماعی","کاهش صمیمیت و ارتباط خانوادگی","فساد اداری و رشوه‌خواری","استفادهٔ بی‌رویه از پلاستیک","اسراف در مصرف آب و برق","تقلب در امتحان و بی‌صداقتی آموزشی","شایعه‌پراکنی و نشر اخبار نادرست","رانندگی خطرناک و بی‌توجهی به قوانین","مصرف‌گرایی و خرید غیرضروری","آلودگی صوتی در شهرها","تبعیض و نابرابری در فرصت‌ها","بیکاری جوانان","خشونت و پرخاشگری در جامعه"];
-assert.equal((n304Bank.match(/\\{title:/g)||[]).length,14,"N3-04 must offer fourteen distinct essay choices");
+assert.equal((n304Bank.match(/\{title:/g)||[]).length,14,"N3-04 must offer fourteen distinct essay choices");
 for(const title of n304Titles)assert(n304Bank.includes(title),"Missing N3-04 essay topic: "+title);
 assert(chapterGuideSource.includes('<details class="newestan-guide-practice"><summary>'),"N3-04 topic cards must be collapsible to keep the long topic bank scannable");
 assert(chapterGuideSource.includes('data-essay-topic="'+'),"N3-04 topic notes must retain per-topic local persistence");
