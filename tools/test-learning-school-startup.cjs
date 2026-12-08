@@ -29,7 +29,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     const portalUrl = new URL(base.toString());
     portalUrl.hash = '#/';
     await portalPage.goto(portalUrl.toString(), { waitUntil: 'load', timeout: 120000 });
-    await portalPage.waitForSelector('.learning-school-entry [data-open-school]', { state: 'attached', timeout: 30000 });
+    // The preload is intentionally route-independent; do not make a UI control a prerequisite.
     await portalPage.waitForFunction(() => performance.getEntriesByName('vocab-learning-school-core-ready').length > 0, null, { timeout: 90000 });
     const preloadState = await portalPage.evaluate(() => ({
       coreReady: performance.getEntriesByName('vocab-learning-school-core-ready')[0]?.startTime ?? null,
