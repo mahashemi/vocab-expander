@@ -241,13 +241,14 @@
  function next(){if(focusedLegacyId||queueFilter!=="all"){focusedLegacyId=null;makeQueue();exercise();return}index++;if(index>=queue.length)index=0;loadCurrent();exercise()}
  function dictationSpeak(){
   const item=dictationSession?.[dictationIndex]?.row;if(!item)return;
-  if(!("speechSynthesis" in window)||typeof window.SpeechSynthesisUtterance!=="function"){alert("Audio dictation is not supported in this browser. You can still use the answer sheet, but spoken prompts are unavailable.");return}
+  if(!("speechSynthesis" in window)||typeof window.SpeechSynthesisUtterance!=="function"){const status=$("#dictationVoiceStatus");if(status)status.textContent="Audio is not supported in this browser. Continue with the answer sheet, or use a browser with speech synthesis.";return}
   window.speechSynthesis.cancel();
   const utterance=new SpeechSynthesisUtterance(String(item.fa));
   utterance.lang="fa-IR";
   const voice=window.VocabDictation.findPersianVoice(window.speechSynthesis.getVoices());
   if(voice)utterance.voice=voice;
   utterance.rate=.78;
+  const status=$("#dictationVoiceStatus");if(status)status.textContent=voice?"Speaking with Persian voice: "+voice.name:"No Persian voice detected; asking the browser for a fa-IR voice. Install a Persian voice for best results.";
   window.speechSynthesis.speak(utterance);
  }
  function startDictation(){
@@ -255,7 +256,7 @@
   const rows=window.VocabLearningManifest.selectPracticeRows(items(),identitySnapshot?.aliasIndex,term);
   const selected=window.VocabDictation.select(rows,dictationLength);
   if(!selected.length){const root=$("#learningExercise");if(root)root.innerHTML='<div class="panel" role="alert">No eligible words with the target sound families were found in this selection.</div>';return}
-  dictationSession=selected;dictationIndex=0;dictationMarks={};renderDictation();
+  dictationSession=selected;dictationIndex=0;dictationMarks={};renderDictation();dictationSpeak();
  }
  function renderDictation(){
   const root=$("#learningExercise");if(!root)return;
@@ -280,7 +281,7 @@
   root.innerHTML='<div class="panel learning-question"><div class="learning-progress-line"><span>Dictation '+(dictationIndex+1)+' of '+dictationSession.length+'</span><span>Write this word in your notebook</span></div><h3>Listen carefully · با دقت گوش کنید</h3><p class="mut">The written word is hidden. Replay as often as you need, then continue when you have written it.</p><div class="row"><button type="button" class="pri" id="dictationSpeak">▶ Speak word</button><button type="button" id="dictationReplay">↻ Replay</button><button type="button" id="dictationNext">'+(dictationIndex===dictationSession.length-1?"Finish and reveal answers":"Next word →")+'</button></div><p class="mut" id="dictationVoiceStatus" aria-live="polite"></p><button type="button" id="dictationCancel">End round</button></div>';
   const speak=()=>{dictationSpeak();const voice=window.VocabDictation.findPersianVoice(window.speechSynthesis?.getVoices?.()||[]);$("#dictationVoiceStatus").textContent=voice?"Persian voice: "+voice.name:"No Persian voice was detected. Your browser may use its default voice; install a Persian voice for best results."};
   $("#dictationSpeak").onclick=speak;$("#dictationReplay").onclick=speak;
-  $("#dictationNext").onclick=()=>{if(dictationIndex<dictationSession.length-1){dictationIndex++;renderDictation()}else{window.speechSynthesis?.cancel?.();dictationIndex=dictationSession.length;renderDictation()}};
+  $("#dictationNext").onclick=()=>{if(dictationIndex<dictationSession.length-1){dictationIndex++;renderDictation();dictationSpeak()}else{window.speechSynthesis?.cancel?.();dictationIndex=dictationSession.length;renderDictation()}};
   $("#dictationCancel").onclick=()=>{window.speechSynthesis?.cancel?.();dictationSession=null;mode="imla";makeQueue();render()};
  }
  function render(){
