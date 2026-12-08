@@ -11,7 +11,7 @@
     3: 2161
   });
 
-  const assetVersion = "20261208-memorized-words-v1";
+  const assetVersion = "20261208-memorized-list-v2";
   window.VOCAB_DATA_VERSION = assetVersion;
   const sharedSemanticScript = "semantic-meanings.js";
   const term01CoreScripts = [
