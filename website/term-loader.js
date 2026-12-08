@@ -11,7 +11,7 @@
     3: 2161
   });
 
-  const assetVersion = "20261202-n304-khulasa-stress-v1";
+  const assetVersion = "20261208-notebook-dictation-v1";
   window.VOCAB_DATA_VERSION = assetVersion;
   const sharedSemanticScript = "semantic-meanings.js";
   const term01CoreScripts = [
