@@ -500,6 +500,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
     console.log('PASS: Persian/Arabic render RTL while English/transliteration remain isolated LTR across vocabulary cards');
 
     // Notebook-first dictation keeps target spellings hidden until the final answer sheet.
+    await page.goto(base.toString(), { waitUntil: 'load', timeout: 120000 });
+    await page.waitForSelector('.learning-question #learningAnswer', { timeout: 90000 });
     await page.locator('#learningDictation').click();
     await page.waitForSelector('#dictationLength');
     await page.locator('#dictationLength').selectOption('10');
