@@ -27,7 +27,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     // Verify the portal warms the Learning School core without requiring a click.
     const portalPage = await browser.newPage({ viewport: { width: 1365, height: 900 } });
     const portalUrl = new URL(base.toString());
-    portalUrl.hash = '';
+    portalUrl.hash = '#/';
     await portalPage.goto(portalUrl.toString(), { waitUntil: 'load', timeout: 120000 });
     await portalPage.waitForSelector('.learning-school-entry [data-open-school]', { timeout: 15000 });
     await portalPage.waitForFunction(() => performance.getEntriesByName('vocab-learning-school-core-ready').length > 0, null, { timeout: 90000 });
