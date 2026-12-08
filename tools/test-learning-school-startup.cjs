@@ -598,7 +598,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.title.includes('Memorized words')) {
       throw new Error('Flashcards did not expose the original memorized words list: '+JSON.stringify(flashcardList));
     }
-    await page.evaluate(async()=>{await window.ensureLearningSchool();window.learningSchool()});
+    const learningRoute=new URL(base.toString());learningRoute.searchParams.set('memorized-sync-test','1');
+    await page.goto(learningRoute.toString(),{waitUntil:'load',timeout:120000});
     await page.waitForSelector('.learning-question #learningAnswer',{timeout:90000});
     await page.locator('#learningMemorized').click();
     await page.waitForSelector('#memorizedWordResults [data-memorized-remove]');
