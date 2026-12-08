@@ -353,7 +353,8 @@
    modes["imla-school"].setFilter(button.dataset.imlaFilter);
    focusedLegacyId=null;makeQueue();render();
   });
-  $("#learningNotebook").onclick=()=>{showMistakes=true;exercise()};
+  $("#learningNotebook").onclick=()=>{showMistakes=true;showMemorized=false;exercise()};
+  $("#learningMemorized").onclick=()=>{showMemorized=true;showMistakes=false;exercise()};
   const dictationButton=$("#learningDictation");if(dictationButton)dictationButton.onclick=()=>{mode="dictation";dictationSession=null;render()};
   if(mode==="dictation")renderDictation();else exercise();
   if(mode!=="dictation"&&!window.__learningSchoolFirstExerciseMarked&&current&&window.performance&&window.performance.mark){window.__learningSchoolFirstExerciseMarked=true;window.performance.mark("vocab-learning-school-first-exercise")}
