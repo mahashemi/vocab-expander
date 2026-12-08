@@ -535,6 +535,50 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.waitForSelector('.learning-question #learningAnswer');
     console.log('PASS: dictation hides words until the answer sheet, supports notebook self-check and persists separate self-assessment');
 
+    // Explicit memorized-word collection is independent of quiz correctness.
+    const memorizedSeed = await page.evaluate(() => {
+      const button=document.querySelector('#learningMarkMemorized');
+      if(!button)throw new Error('Practice view is missing the Mark memorized control');
+      const question=document.querySelector('.learning-question');
+      const identity=question?.dataset.currentCanonicalId;
+      button.click();
+      const saved=JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]');
+      return {identity,saved:saved.length,record:saved[0],label:button.textContent};
+    });
+    if(!memorizedSeed.identity||memorizedSeed.saved!==1||memorizedSeed.record.itemId!==memorizedSeed.identity||!memorizedSeed.label.includes('Memorized')) {
+      throw new Error('Explicit memorized status did not persist for the current canonical item: '+JSON.stringify(memorizedSeed));
+    }
+    await page.locator('#learningMemorized').click();
+    await page.waitForSelector('#memorizedWordResults [data-memorized-practice]');
+    const memorizedList = await page.evaluate(() => ({
+      title:document.querySelector('.memorized-words-list h3')?.textContent||'',
+      count:document.querySelectorAll('#memorizedWordResults .memorized-word-entry').length,
+      word:document.querySelector('#memorizedWordResults .fa')?.textContent||'',
+      search:!!document.querySelector('#memorizedWordSearch')
+    }));
+    if(!memorizedList.title.includes('Memorized words')||memorizedList.count!==1||!memorizedList.word||!memorizedList.search) {
+      throw new Error('Memorized words list did not show the saved word and search: '+JSON.stringify(memorizedList));
+    }
+    await page.reload({waitUntil:'load',timeout:120000});
+    await page.waitForSelector('.learning-question #learningAnswer',{timeout:90000});
+    await page.locator('#learningMemorized').click();
+    await page.waitForSelector('#memorizedWordResults [data-memorized-practice]');
+    const afterReload=await page.locator('#memorizedWordResults .memorized-word-entry').count();
+    if(afterReload!==1)throw new Error('Memorized words collection did not survive a page reload: '+afterReload);
+    await page.locator('#memorizedWordSearch').fill(memorizedSeed.record.fa);
+    await page.waitForFunction(value=>document.querySelector('#memorizedWordResults')?.textContent.includes(value),memorizedSeed.record.fa);
+    await page.locator('[data-memorized-practice]').click();
+    await page.waitForSelector('.learning-question #learningAnswer');
+    const practicedIdentity=await page.locator('.learning-question').getAttribute('data-current-canonical-id');
+    if(practicedIdentity!==memorizedSeed.identity)throw new Error('Practise from memorized list did not open the exact saved word');
+    await page.locator('#learningMemorized').click();
+    await page.waitForSelector('[data-memorized-remove]');
+    await page.locator('[data-memorized-remove]').click();
+    const removed=await page.evaluate(()=>JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length);
+    if(removed!==0)throw new Error('Removing a memorized word did not update persistent storage');
+    console.log('PASS: memorized words can be marked explicitly, searched, reopened for practice, survive reload and be removed');
+
+
     // Measure the same click-to-first-exercise path on a mobile viewport
     // with the same 3G-like network and 4x CPU throttling used by the site baseline.
     const mobileContext = await browser.newContext({

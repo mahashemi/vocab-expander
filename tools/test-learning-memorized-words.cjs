@@ -1,0 +1,26 @@
+const assert=require("node:assert/strict");
+const {createStore}=require("../website/learning/memorized-words.js");
+function memoryStorage(){const data=new Map();return {getItem:key=>data.has(key)?data.get(key):null,setItem:(key,value)=>data.set(key,String(value))}}
+const storage=memoryStorage(),store=createStore(storage);
+assert.equal(store.list().length,0);
+assert.equal(store.has("vocab:canonical:a"),false);
+assert.equal(store.mark({itemId:"vocab:canonical:a",legacyId:"1|1|سلام",fa:"سلام",en:"hello",bk:1,ch:1}),true);
+assert.equal(store.has("vocab:canonical:a"),true);
+assert.equal(store.list().length,1);
+assert.equal(store.list()[0].fa,"سلام");
+const markedAt=store.list()[0].markedAt;
+assert.equal(store.mark({itemId:"vocab:canonical:a",fa:"سلام",en:"peace",bk:1,ch:1}),true);
+assert.equal(store.list().length,1,"marking twice must not create duplicates");
+assert.equal(store.list()[0].markedAt,markedAt,"updating metadata must preserve the original memorized date");
+assert.equal(store.list()[0].en,"peace");
+assert.equal(store.mark({itemId:"vocab:canonical:b",fa:"کتاب",en:"book",bk:2,ch:3}),true);
+assert.equal(store.list().length,2,"items from multiple terms coexist");
+assert.equal(store.unmark("vocab:canonical:a"),true);
+assert.equal(store.has("vocab:canonical:a"),false);
+assert.equal(store.unmark("vocab:canonical:a"),false);
+assert.equal(store.list().length,1);
+assert.equal(store.mark({itemId:""}),false,"invalid identity must be rejected");
+const restored=createStore(storage);
+assert.equal(restored.list().length,1,"memorized words survive a new app instance");
+assert.equal(restored.list()[0].itemId,"vocab:canonical:b");
+console.log("PASS: memorized words persist, deduplicate by canonical identity, preserve dates, span terms and can be removed");
