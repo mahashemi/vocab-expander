@@ -24,6 +24,25 @@ async function waitFor(page, expression, label, timeout = 60000) {
   page.on('requestfailed', request => failedRequests.push({url: request.url(), error: request.failure()?.errorText || 'failed'}));
 
   try {
+    // Verify the portal warms the Learning School core without requiring a click.
+    const portalPage = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+    const portalUrl = new URL(base.toString());
+    portalUrl.hash = '';
+    await portalPage.goto(portalUrl.toString(), { waitUntil: 'load', timeout: 120000 });
+    await portalPage.waitForSelector('.learning-school-entry [data-open-school]', { timeout: 15000 });
+    await portalPage.waitForFunction(() => performance.getEntriesByName('vocab-learning-school-core-ready').length > 0, null, { timeout: 90000 });
+    const preloadState = await portalPage.evaluate(() => ({
+      coreReady: performance.getEntriesByName('vocab-learning-school-core-ready')[0]?.startTime ?? null,
+      loadedTerms: window.getLoadedTermNumbers?.() || [],
+      semanticReady: !!window.LEARNING_SCHOOL_SEMANTICS_READY,
+      exerciseRendered: !!document.querySelector('.learning-question')
+    }));
+    if (preloadState.coreReady == null || preloadState.loadedTerms.length || preloadState.semanticReady || preloadState.exerciseRendered) {
+      throw new Error('Portal background preload must warm only Learning School core modules: ' + JSON.stringify(preloadState));
+    }
+    await portalPage.close();
+    console.log('PASS: portal background-preloads Learning School core without user interaction or eager term/semantic bundles');
+
     await page.goto(base.toString(), { waitUntil: 'load', timeout: 120000 });
     const bismillah = await page.locator('.bismillah-image').evaluate(image => ({
       currentSrc: image.currentSrc,
@@ -479,6 +498,40 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Mixed Persian/English/Arabic direction is inconsistent: ' + JSON.stringify(bidi));
     }
     console.log('PASS: Persian/Arabic render RTL while English/transliteration remain isolated LTR across vocabulary cards');
+
+    // Notebook-first dictation keeps target spellings hidden until the final answer sheet.
+    await page.locator('#learningDictation').click();
+    await page.waitForSelector('#dictationLength');
+    await page.locator('#dictationLength').selectOption('10');
+    await page.locator('#dictationStart').click();
+    await page.waitForSelector('#dictationSpeak');
+    const hiddenPrompt = await page.evaluate(() => ({
+      hasAudioControls: !!document.querySelector('#dictationSpeak') && !!document.querySelector('#dictationReplay'),
+      visiblePersianAnswer: !!document.querySelector('#learningExercise [lang="fa"]'),
+      hasAnswerSheet: !!document.querySelector('.dictation-answer')
+    }));
+    if (!hiddenPrompt.hasAudioControls || hiddenPrompt.visiblePersianAnswer || hiddenPrompt.hasAnswerSheet) {
+      throw new Error('Dictation must hide the target spelling during the listening round: ' + JSON.stringify(hiddenPrompt));
+    }
+    for (let i = 0; i < 10; i++) await page.locator('#dictationNext').click();
+    await page.waitForSelector('.dictation-answer');
+    const answerSheet = await page.evaluate(() => ({
+      count: document.querySelectorAll('.dictation-answer').length,
+      hasPersianWords: [...document.querySelectorAll('.dictation-answer .fa')].every(node => !!node.textContent.trim()),
+      selfAssessmentExplained: document.querySelector('#learningExercise')?.textContent.includes('not machine-graded')
+    }));
+    if (answerSheet.count !== 10 || !answerSheet.hasPersianWords || !answerSheet.selfAssessmentExplained) {
+      throw new Error('Dictation answer sheet is incomplete or misleading: ' + JSON.stringify(answerSheet));
+    }
+    await page.locator('[data-dictation-mark="0"][data-value="correct"]').click();
+    await page.locator('#dictationSave').click();
+    const savedAssessment = await page.evaluate(() => JSON.parse(localStorage.getItem('vocab_dictation_self_assessment_v1') || '[]'));
+    if (!savedAssessment.length || savedAssessment[savedAssessment.length - 1].items[0].status !== 'correct') {
+      throw new Error('Notebook self-assessment did not persist locally');
+    }
+    await page.locator('#dictationBack').click();
+    await page.waitForSelector('.learning-question #learningAnswer');
+    console.log('PASS: dictation hides words until the answer sheet, supports notebook self-check and persists separate self-assessment');
 
     // Measure the same click-to-first-exercise path on a mobile viewport
     // with the same 3G-like network and 4x CPU throttling used by the site baseline.
