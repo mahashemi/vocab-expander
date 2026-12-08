@@ -298,4 +298,13 @@
  window.addEventListener("hashchange",applyRoute);
  document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>gotoTab(b.dataset.t));
  $id("backTerms").onclick=back;chSel.onchange=async()=>{if(activeTerm===3&&chSel.value!=="all"&&window.ensureTerm03UnitLoaded){await window.ensureTerm03UnitLoaded(Number(chSel.value));window.TERM03_CURRENT_UNIT=Number(chSel.value)}else if(activeTerm===3&&chSel.value==="all"&&window.ensureTermLoaded)await window.ensureTermLoaded(3);deck=[];idx=0;flip=false;render()};bkSel.hidden=true;chSel.hidden=true;$id("termNav").hidden=true;if(location.hash&&location.hash!=="#")applyRoute();else{render();updateStats()}
+ // Warm the shared Learning School core after the first route has painted. This
+ // uses the same memoized loader as navigation, so clicking while it is warming
+ // simply awaits the in-flight request. Optional trilingual meanings stay lazy.
+ function scheduleLearningSchoolPreload(){
+  const preload=()=>{if(typeof window.ensureLearningSchool!=="function")return;window.ensureLearningSchool().catch(error=>console.warn("Background Learning School preload failed; it can be retried when opened.",error));};
+  if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(preload,{timeout:1800});
+  else window.setTimeout(preload,450);
+ }
+ scheduleLearningSchoolPreload();
 })();
