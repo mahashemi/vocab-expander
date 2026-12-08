@@ -22,7 +22,7 @@
  }
  function eligible(row){
   const word=String(row?.fa||"").trim(),meaning=String(row?.en||row?.sem?.enMeaning||"").trim();
-  return !!word&&!/[\s\u200c]/.test(word)&&meaning&&analyse(word).score>0;
+  return !!(word&&!/[\s\u200c]/.test(word)&&meaning&&analyse(word).score>0);
  }
  function select(rows,count,random=Math.random){
   const unique=new Map();
