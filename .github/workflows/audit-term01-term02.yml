@@ -117,6 +117,7 @@ jobs:
           node tools/test-newestan-writing-worksheets.cjs
           node tools/test-global-search-index.cjs
           node tools/test-learning-imla-diagnostics.cjs
+          node tools/test-learning-dictation.cjs
 
       - name: Run Term 01 audit
         run: node tools/audit-term01.cjs
