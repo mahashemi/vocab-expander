@@ -109,14 +109,24 @@
   for(const event of history()){const key=reviewKey(event.itemId,event.modeId),old=latest.get(key);if(!old||Date.parse(event.occurredAt||0)>=Date.parse(old.occurredAt||0))latest.set(key,event)}
   return [...latest.values()].filter(event=>!event.correct).map(event=>({event,item:byLegacy.get(String(event.legacyId)+"|"+event.itemId)})).filter(x=>x.item&&(term==="all"||Number(x.item.bk)===Number(term))).sort((a,b)=>Date.parse(b.event.occurredAt||0)-Date.parse(a.event.occurredAt||0));
  }
- function memorizedRecords(){return window.VocabMemorizedWords.list()}
+ function memorizedRecords(){
+  const records=new Map(window.VocabMemorizedWords.list().map(record=>[record.itemId,record]));
+  const doneIds=new Set((window.__getDoneIds?.()||[]).map(String));
+  for(const item of items()){
+   if(!doneIds.has(String(item.id)))continue;
+   const itemId=canonicalItemId(item.id,null,item);
+   if(!records.has(itemId))records.set(itemId,{itemId,legacyId:String(item.id),fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0,markedAt:""});
+  }
+  return [...records.values()];
+ }
  function memorizedCount(){return memorizedRecords().length}
- function isMemorized(item){return !!item&&window.VocabMemorizedWords.has(canonicalItemId(item.id,null,item))}
+ function isMemorized(item){return !!item&&(window.VocabMemorizedWords.has(canonicalItemId(item.id,null,item))||(window.__getDoneIds?.()||[]).map(String).includes(String(item.id)))}
  function setMemorized(item,marked){
   if(!item)return;
   const itemId=canonicalItemId(item.id,null,item);
   if(marked)window.VocabMemorizedWords.mark({itemId,legacyId:String(item.id),fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0});
   else window.VocabMemorizedWords.unmark(itemId);
+  window.__setDoneId?.(item.id,marked);
   updateMemorizedButton();updateQueueStats();
  }
  function updateMemorizedButton(){const button=$("#learningMemorized");if(button)button.textContent="★ Memorized words · "+memorizedCount()}
@@ -134,7 +144,7 @@
    term=String(item.bk);mode="imla";queueFilter="all";focusedLegacyId=String(item.id);showMemorized=false;makeQueue();render();
   });
   target.querySelectorAll("[data-memorized-card]").forEach(button=>button.onclick=()=>{const item=byId.get(button.dataset.memorizedCard);if(item)window.openSharedVocabularyCard?.(item.id,button,item)});
-  target.querySelectorAll("[data-memorized-remove]").forEach(button=>button.onclick=()=>{window.VocabMemorizedWords.unmark(button.dataset.memorizedRemove);renderMemorizedResults();updateMemorizedButton()});
+  target.querySelectorAll("[data-memorized-remove]").forEach(button=>button.onclick=()=>{const record=memorizedRecords().find(item=>item.itemId===button.dataset.memorizedRemove);window.VocabMemorizedWords.unmark(button.dataset.memorizedRemove);if(record?.legacyId)window.__setDoneId?.(record.legacyId,false);renderMemorizedResults();updateMemorizedButton()});
  }
  function renderMemorizedList(){
   const root=$("#learningExercise");if(!root)return;
