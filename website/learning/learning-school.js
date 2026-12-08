@@ -21,7 +21,7 @@
  const modeRegistry=window.VocabLearningModeRegistry.create(Object.values(modes));
  window.VocabLearningSchoolModeIds=modeRegistry.list().map(item=>item.id);
  if(["imla","imla-school","skip-gram","letter-sequence","meaning-recall","reverse-meaning"].some(id=>!modeRegistry.get(id)))throw new Error("The Learning School is missing a required independent learning mode.");
- let mode="imla",term="all",queueFilter="all",queue=[],index=0,current=null,prompt=null,hints=0,started=0,checked=false,identitySnapshot=null,reviewMap=new Map(),reviewCounts={new:0,due:0,weak:0},showMistakes=false,focusedLegacyId=null,meaningLanguage="en",dictationSession=null,dictationIndex=0,dictationLength=10,dictationMarks={};
+ let mode="imla",term="all",queueFilter="all",queue=[],index=0,current=null,prompt=null,hints=0,started=0,checked=false,identitySnapshot=null,reviewMap=new Map(),reviewCounts={new:0,due:0,weak:0},showMistakes=false,showMemorized=false,memorizedQuery="",focusedLegacyId=null,meaningLanguage="en",dictationSession=null,dictationIndex=0,dictationLength=10,dictationMarks={};
  function buildIdentity(){
   if(identitySnapshot)return;
   const data=window.LEARNING_SCHOOL_DATA;
@@ -108,6 +108,39 @@
   }
   for(const event of history()){const key=reviewKey(event.itemId,event.modeId),old=latest.get(key);if(!old||Date.parse(event.occurredAt||0)>=Date.parse(old.occurredAt||0))latest.set(key,event)}
   return [...latest.values()].filter(event=>!event.correct).map(event=>({event,item:byLegacy.get(String(event.legacyId)+"|"+event.itemId)})).filter(x=>x.item&&(term==="all"||Number(x.item.bk)===Number(term))).sort((a,b)=>Date.parse(b.event.occurredAt||0)-Date.parse(a.event.occurredAt||0));
+ }
+ function memorizedRecords(){return window.VocabMemorizedWords.list()}
+ function memorizedCount(){return memorizedRecords().length}
+ function isMemorized(item){return !!item&&window.VocabMemorizedWords.has(canonicalItemId(item.id,null,item))}
+ function setMemorized(item,marked){
+  if(!item)return;
+  const itemId=canonicalItemId(item.id,null,item);
+  if(marked)window.VocabMemorizedWords.mark({itemId,legacyId:String(item.id),fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0});
+  else window.VocabMemorizedWords.unmark(itemId);
+  updateMemorizedButton();updateQueueStats();
+ }
+ function updateMemorizedButton(){const button=$("#learningMemorized");if(button)button.textContent="★ Memorized words · "+memorizedCount()}
+ function renderMemorizedResults(){
+  const target=$("#memorizedWordResults");if(!target)return;
+  const query=memorizedQuery.trim().toLocaleLowerCase();
+  const records=memorizedRecords().filter(record=>(term==="all"||Number(record.bk)===Number(term))&&(!query||[record.fa,record.en,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase().includes(query))).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
+  const byId=new Map(items().map(row=>[canonicalItemId(row.id,null,row),row]));
+  target.innerHTML=records.length?records.map(record=>{
+   const item=byId.get(record.itemId),fa=item?.fa||record.fa||"",en=item?.en||item?.sem?.enMeaning||record.en||"";
+   return '<article class="learning-mistake-entry memorized-word-entry"><div class="mut">TERM 0'+esc(item?.bk||record.bk||"?")+' · Chapter '+esc(item?.ch??record.ch??"?")+'</div><div class="fa" dir="rtl" lang="fa">'+esc(fa)+'</div><div dir="auto">'+esc(en)+'</div><div class="row"><button type="button" data-memorized-practice="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Practise</button><button type="button" data-memorized-card="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Vocabulary card</button><button type="button" data-memorized-remove="'+esc(record.itemId)+'">Remove</button></div></article>';
+  }).join(""):'<p class="mut">'+(memorizedRecords().length?"No memorized words match this search or term.":"You have not marked any words as memorized yet. Open a practice question and select “Mark memorized” to add it here.")+'</p>';
+  target.querySelectorAll("[data-memorized-practice]").forEach(button=>button.onclick=()=>{
+   const item=byId.get(button.dataset.memorizedPractice);if(!item)return;
+   term=String(item.bk);mode="imla";queueFilter="all";focusedLegacyId=String(item.id);showMemorized=false;makeQueue();render();
+  });
+  target.querySelectorAll("[data-memorized-card]").forEach(button=>button.onclick=()=>{const item=byId.get(button.dataset.memorizedCard);if(item)window.openSharedVocabularyCard?.(item.id,button,item)});
+  target.querySelectorAll("[data-memorized-remove]").forEach(button=>button.onclick=()=>{window.VocabMemorizedWords.unmark(button.dataset.memorizedRemove);renderMemorizedResults();updateMemorizedButton()});
+ }
+ function renderMemorizedList(){
+  const root=$("#learningExercise");if(!root)return;
+  root.innerHTML='<div class="panel learning-notebook memorized-words-list"><div class="row"><div><h3>Memorized words · واژه‌های حفظ‌شده</h3><p class="mut">Your personal list, saved on this device and shared across all three terms.</p></div><button type="button" id="closeMemorizedWords">Back to practice</button></div><label for="memorizedWordSearch">Search Persian or English</label><input id="memorizedWordSearch" type="search" dir="auto" placeholder="Search your memorized words…"><div class="mut" id="memorizedWordCount">'+memorizedCount()+' memorized words</div><div id="memorizedWordResults"></div></div>';
+  const input=$("#memorizedWordSearch");input.value=memorizedQuery;input.oninput=()=>{memorizedQuery=input.value;renderMemorizedResults()};
+  $("#closeMemorizedWords").onclick=()=>{showMemorized=false;exercise()};renderMemorizedResults();
  }
  function stats(){const h=history(),errors=new Map();for(const event of h)if(event.modeId==="imla")for(const type of event.errorTypes||[])errors.set(type,(errors.get(type)||0)+1);const spellingPatterns=[...errors].sort((a,b)=>b[1]-a[1]).slice(0,3);return {attempts:h.length,correct:h.filter(x=>x.correct).length,items:new Set(h.map(x=>x.itemId)).size,mistakes:notebookRows().length,spellingPatterns}}
  function makeQueue(){
