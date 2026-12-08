@@ -32,7 +32,7 @@ const selected=api.select(words,6,()=>sequence[cursor++%sequence.length]);
 assert.equal(selected.length,6);
 assert.equal(new Set(selected.map(x=>x.row.fa)).size,6,"one session never repeats a word");
 assert.ok(selected.some(x=>x.analysis.multi),"weighted sample includes multi-family words");
-const empty=api.select([{fa:"کتاب",en:"book"}],10,()=>.5);
+const empty=api.select([{fa:"پدر",en:"father"}],10,()=>.5);
 assert.equal(empty.length,0,"no target-family word means no false dictation item");
 assert.equal(api.findPersianVoice([{name:"English",lang:"en-US"},{name:"Persian",lang:"fa-IR"}]).name,"Persian");
 assert.equal(api.findPersianVoice([{name:"English",lang:"en-US"}]),null,"missing Persian voice is reported rather than silently misidentified");
