@@ -285,10 +285,10 @@
  }
  function render(){
   const root=$("#v");root.innerHTML=shell();
-  const back=$("[data-learning-back]");if(back)back.onclick=()=>{location.hash="#/"};
+  const back=$("[data-learning-back]");if(back)back.onclick=()=>{window.speechSynthesis?.cancel?.();dictationSession=null;location.hash="#/"};
   $("#learningTerm").value=term;$("#learningQueue").value=queueFilter;
   const languageSelect=$("#learningMeaningLanguage");if(languageSelect){languageSelect.value=meaningLanguage;languageSelect.onchange=e=>{meaningLanguage=e.target.value;focusedLegacyId=null;makeQueue();render()}}
-  $("#learningTerm").onchange=e=>{term=e.target.value;focusedLegacyId=null;makeQueue();render()};
+  $("#learningTerm").onchange=e=>{term=e.target.value;focusedLegacyId=null;if(mode==="dictation"){dictationSession=null;window.speechSynthesis?.cancel?.()}makeQueue();render()};
   $("#learningQueue").onchange=e=>{queueFilter=e.target.value;focusedLegacyId=null;showMistakes=false;makeQueue();render()};
   root.querySelectorAll("[data-mode]").forEach(b=>b.onclick=async()=>{
    const nextMode=b.dataset.mode;
@@ -312,5 +312,5 @@
   if(mode==="dictation")renderDictation();else exercise();
   if(mode!=="dictation"&&!window.__learningSchoolFirstExerciseMarked&&current&&window.performance&&window.performance.mark){window.__learningSchoolFirstExerciseMarked=true;window.performance.mark("vocab-learning-school-first-exercise")}
  }
- window.learningSchool=()=>{window.ensureSharedVocabularyModal?.();makeQueue();render()};
+ window.learningSchool=()=>{window.ensureSharedVocabularyModal?.();if(mode==="dictation"){mode="imla";dictationSession=null}makeQueue();render()};
 })();
