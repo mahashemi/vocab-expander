@@ -994,6 +994,7 @@ let custom=[],done=new Set(),hideDone=false;
 try{custom=JSON.parse(localStorage.getItem(KEY)||"null")||JSON.parse(localStorage.getItem("persian_custom_v1")||"[]").map(r=>[2,...r])}catch(e){custom=[]}
 try{done=new Set(JSON.parse(localStorage.getItem(DKEY)||"[]"))}catch(e){}
 window.__getCustomVocabRows=()=>custom;window.__getDoneIds=()=>[...done];
+window.__setDoneId=(id,marked)=>{if(id==null||id==="")return false;const key=String(id);if(marked)done.add(key);else done.delete(key);saveDone();return done.has(key)};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(custom))}catch(e){}if(window.updateGlobalStats)window.updateGlobalStats()};
 const saveDone=()=>{try{localStorage.setItem(DKEY,JSON.stringify([...done]))}catch(e){}if(window.updateGlobalStats)window.updateGlobalStats()};
 const all=()=>{
@@ -1082,8 +1083,9 @@ function sentence(i){
 function cards(){
   if(!deck.length)deck=pool().filter(i=>!hideDone||!done.has(i.id));
   const hb=`<label class="mut"><input type="checkbox" id="hd" ${hideDone?"checked":""} style="width:auto;margin:0 6px 0 0">Hide memorized</label>`;
+  const bindMemorized=()=>{const button=$("#viewMemorized");if(button)button.onclick=showMemorizedCardList};
   const bindHd=()=>{const h=$("#hd");if(h)h.onchange=()=>{hideDone=h.checked;deck=[];idx=0;flip=false;cards()}};
-  if(!deck.length){v.innerHTML="<p>Nothing to show here (empty selection, or everything is memorized).</p>"+hb;bindHd();return}
+  if(!deck.length){v.innerHTML="<p>Nothing to show here (empty selection, or everything is memorized).</p>"+hb+'<button type="button" id="viewMemorized">View memorized words · '+done.size+'</button>';bindHd();bindMemorized();return}
   if(idx>=deck.length)idx=0;
   const i=deck[idx];
   v.innerHTML=`<div class="flashcard-heading"><div><b>Flashcard ${idx+1} of ${deck.length}</b><span>${flip?"Meaning revealed":"Recall the meaning, then reveal it"}</span></div><span class="flashcard-progress">${Math.round((idx+1)*100/deck.length)}%</span></div>
@@ -1095,7 +1097,7 @@ function cards(){
     <button id="dn" class="${done.has(i.id)?"on":""}" type="button" aria-label="${done.has(i.id)?"Remove memorized status":"Mark as memorized"}" title="${done.has(i.id)?"Memorized — click to undo":"Mark as memorized"}" aria-pressed="${done.has(i.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${done.has(i.id)?'<path d="M5 12.5 9.5 17 19 7.5"/><path d="M5 3h14v18l-7-4-7 4z"/>':'<path d="M5 3h14v18l-7-4-7 4z"/>'}</svg></button>
   </div>
   <div class="card flashcard-card ${flip?"is-revealed":""}" id="c" style="cursor:default" aria-live="polite">${flip?`<div class="flashcard-side-label">ANSWER · پاسخ</div><div class="fa" lang="fa" dir="rtl">${esc(i.fa)}</div><div class="tr">${esc(i.tr)}</div><p>${esc(i.en)}</p>${sentence(i)}`:`<div class="flashcard-side-label">PROMPT · واژه</div><div class="fa" lang="fa" dir="rtl">${esc(i.fa)}</div><p class="flashcard-prompt">Recall the meaning, then reveal it.</p>`}</div>
-  <div class="flashcard-secondary">${hb}<span class="mut">Progress: ${pool().filter(x=>done.has(x.id)).length} / ${pool().length} memorized</span></div><p class="flashcard-shortcuts" aria-label="Keyboard shortcuts">Keyboard: <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Space</kbd> reveal / hide · <kbd>S</kbd> shuffle · <kbd>M</kbd> memorized</p>`;  bindHd();
+  <div class="flashcard-secondary">${hb}<span class="mut">Progress: ${pool().filter(x=>done.has(x.id)).length} / ${pool().length} memorized</span><button type="button" id="viewMemorized">View memorized words · ${done.size}</button></div><p class="flashcard-shortcuts" aria-label="Keyboard shortcuts">Keyboard: <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Space</kbd> reveal / hide · <kbd>S</kbd> shuffle · <kbd>M</kbd> memorized</p>`;  bindHd();bindMemorized();
   // Keep clicks inside the revealed card (including semantic details) from reaching any enclosing dismiss handler.
   const cardSurface=$("#c");
   if(cardSurface)cardSurface.addEventListener("click",e=>e.stopPropagation());
@@ -1104,6 +1106,23 @@ function cards(){
   $("#pv").onclick=()=>{idx=(idx-1+deck.length)%deck.length;flip=false;cards()};
   $("#nx").onclick=()=>{idx=(idx+1)%deck.length;flip=false;cards()};
   $("#sh").onclick=()=>{deck=shuffle(deck);idx=0;flip=false;cards()};
+}
+
+function showMemorizedCardList(){
+ const rows=()=>all().filter(item=>done.has(item.id)).sort((a,b)=>Number(a.bk)-Number(b.bk)||Number(a.ch)-Number(b.ch)||String(a.fa).localeCompare(String(b.fa)));
+ v.innerHTML='<section class="panel memorized-card-library"><div class="row"><div><h2>Memorized words · واژه‌های حفظ‌شده</h2><p class="mut">All words you marked with the bookmark control in flashcards.</p></div><button type="button" id="backToMemorizedCards">Back to flashcards</button></div><label for="memorizedCardSearch">Search Persian, transliteration or English</label><input id="memorizedCardSearch" type="search" dir="auto" placeholder="Search memorized words…"><p class="mut" id="memorizedCardCount"></p><div id="memorizedCardResults"></div></section>';
+ const input=$("#memorizedCardSearch"),target=$("#memorizedCardResults"),count=$("#memorizedCardCount");
+ const render=()=>{
+  const q=String(input.value||"").normalize("NFKC").toLowerCase().trim();
+  const found=rows().filter(item=>!q||[item.fa,item.tr,item.en].join(" ").normalize("NFKC").toLowerCase().includes(q));
+  count.textContent=found.length+" of "+rows().length+" memorized words";
+  target.innerHTML=found.length?found.map(item=>'<article class="learning-mistake-entry"><div class="mut">TERM 0'+esc(item.bk)+' · Chapter '+esc(item.ch)+'</div><div class="fa" lang="fa" dir="rtl">'+esc(item.fa)+'</div><div dir="auto">'+esc(item.en||"")+'</div><div class="mut">'+esc(item.tr||"")+'</div><div class="row"><button type="button" data-open-memorized="'+esc(item.id)+'">Open flashcard</button><button type="button" data-remove-memorized="'+esc(item.id)+'">Remove from memorized</button></div></article>').join(""):'<p class="mut">No memorized words match this search.</p>';
+  target.querySelectorAll("[data-open-memorized]").forEach(button=>button.onclick=()=>{const item=rows().find(row=>row.id===button.dataset.openMemorized);if(!item)return;deck=[item];idx=0;flip=false;cards()});
+  target.querySelectorAll("[data-remove-memorized]").forEach(button=>button.onclick=()=>{done.delete(button.dataset.removeMemorized);saveDone();render()});
+ };
+ input.oninput=render;
+ $("#backToMemorizedCards").onclick=()=>{deck=[];idx=0;flip=false;cards()};
+ render();
 }
 
 function startQuiz(){
