@@ -190,3 +190,11 @@ assert.equal(stressKhulasa.assignment,"روش مدیریت استرس در زن�
 assert(stressKhulasa.model&&stressKhulasa.model.length>=300,"Chapter 09 must include a developed Persian model summary");
 for(const phrase of ["برنامه‌ای واقع‌بینانه","گفت‌وگو","ورزش","نماز، دعا و ذکر","استراحت"]){assert(stressKhulasa.model.includes(phrase),"Chapter 09 stress-management model is missing: "+phrase);}
 assert.equal(stressKhulasa.lines.length,6,"Chapter 09 must retain its six source-grounded lesson points");
+
+const siteHtml=require("node:fs").readFileSync(path.join(__dirname,"../website/index.html"),"utf8");
+assert(siteHtml.includes("fonts.googleapis.com/css2?family=Vazirmatn:wght@100..900&display=swap"),"Persian typography must load the Vazirmatn variable font");
+assert(siteHtml.includes('rel="preconnect" href="https://fonts.gstatic.com" crossorigin'),"Vazirmatn font delivery should preconnect to the font asset host");
+assert(siteHtml.includes('--fa-reading-font:"Vazirmatn","Noto Naskh Arabic UI","Noto Naskh Arabic","Geeza Pro","Noto Sans Arabic",Tahoma,sans-serif'),"Persian typography must retain graceful Arabic-script fallbacks");
+assert(siteHtml.includes('.fa,[dir="rtl"],[lang="fa"],.writing-wrap .fa-block'),"Persian and RTL content across the learning UI must use the shared reading font");
+assert(siteHtml.includes('font-feature-settings:"kern","liga","calt"'),"Persian typography must enable standard shaping and ligature features");
+console.log("Persian typography: Vazirmatn delivery, RTL coverage and fallbacks verified.");
