@@ -576,6 +576,45 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.locator('[data-memorized-remove]').click();
     const removed=await page.evaluate(()=>JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length);
     if(removed!==0)throw new Error('Removing a memorized word did not update persistent storage');
+
+    // The existing flashcard bookmark (persian_done_v1) is the original source
+    // of memorized status; it must have its own visible list and sync to School.
+    await page.evaluate(() => window.ensureAllTermsLoaded());
+    await page.evaluate(() => window.gotoTab('cards'));
+    await page.waitForSelector('#dn');
+    await page.locator('#dn').click();
+    const legacyBookmark = await page.evaluate(() => {
+      const ids=JSON.parse(localStorage.getItem('persian_done_v1')||'[]');
+      return {ids,record:window.__getAllVocabRows().find(row=>ids.includes(row.id))};
+    });
+    if(!legacyBookmark.ids.length||!legacyBookmark.record)throw new Error('Flashcard memorized action did not save its original progress key');
+    await page.locator('#viewMemorized').click();
+    await page.waitForSelector('#memorizedCardResults [data-open-memorized]');
+    const flashcardList = await page.evaluate(() => ({
+      count:document.querySelectorAll('#memorizedCardResults [data-open-memorized]').length,
+      word:document.querySelector('#memorizedCardResults .fa')?.textContent||'',
+      title:document.querySelector('.memorized-card-library h2')?.textContent||''
+    }));
+    if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.title.includes('Memorized words')) {
+      throw new Error('Flashcards did not expose the original memorized words list: '+JSON.stringify(flashcardList));
+    }
+    const learningRoute=new URL(base.toString());learningRoute.searchParams.set('memorized-sync-test','1');
+    await page.goto(learningRoute.toString(),{waitUntil:'load',timeout:120000});
+    await page.waitForSelector('.learning-question #learningAnswer',{timeout:90000});
+    await page.locator('#learningMemorized').click();
+    await page.waitForSelector('#memorizedWordResults [data-memorized-remove]');
+    const syncedLegacy = await page.evaluate(expected => ({
+      visible:[...document.querySelectorAll('#memorizedWordResults .fa')].some(node=>node.textContent===expected),
+      doneIds:window.__getDoneIds()
+    }),legacyBookmark.record.fa);
+    if(!syncedLegacy.visible||!syncedLegacy.doneIds.includes(legacyBookmark.record.id)) {
+      throw new Error('Legacy flashcard memorized words were not included in Learning School: '+JSON.stringify(syncedLegacy));
+    }
+    await page.locator('[data-memorized-remove]').click();
+    const legacyRemoved=await page.evaluate(()=>JSON.parse(localStorage.getItem('persian_done_v1')||'[]').length);
+    if(legacyRemoved!==0)throw new Error('Removing a legacy memorized word did not clear the original flashcard progress flag');
+    console.log('PASS: existing flashcard bookmarks have a visible list and stay synchronized with Learning School');
+
     console.log('PASS: memorized words can be marked explicitly, searched, reopened for practice, survive reload and be removed');
 
 
