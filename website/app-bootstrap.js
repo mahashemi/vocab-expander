@@ -1126,8 +1126,6 @@ function cards(){
     done.delete(i.id);
     const canonicalId=flashcardCanonicalId(i);if(canonicalId)window.VocabMemorizedWords?.unmark(canonicalId);
    }else{
-    const session=window.VocabMemorizedWords?.activeSession();
-    if(!session){const status=$("#flashcardSessionStatus"),input=$("#flashcardSessionName");if(status)status.textContent="Start a named study session first; then this word will be saved under that group.";input?.focus();return}
     const itemId=flashcardCanonicalId(i);
     window.VocabMemorizedWords.mark({itemId,legacyId:String(i.id),fa:String(i.fa||""),en:String(i.en||""),tr:String(i.tr||""),bk:Number(i.bk)||0,ch:Number(i.ch)||0});
     done.add(i.id);
