@@ -150,25 +150,36 @@
   updateMemorizedButton();updateQueueStats();
  }
  function updateMemorizedButton(){const button=$("#learningMemorized");if(button)button.textContent="★ Memorized words · "+memorizedCount()}
+
+ function removeMemorizedRecord(record){
+  if(!record)return;
+  window.VocabMemorizedWords.unmark(record.itemId);
+  const legacy=String(record.legacyId||items().find(row=>canonicalItemId(row.id,null,row)===record.itemId)?.id||"");
+  if(legacy)window.__setDoneId?.(legacy,false);
+  selectedMemorized.delete(record.itemId);
+ }
  function renderMemorizedResults(){
   const target=$("#memorizedWordResults");if(!target)return;
-  const query=memorizedQuery.trim().toLocaleLowerCase();
-  const records=memorizedRecords().filter(record=>(term==="all"||Number(record.bk)===Number(term))&&(!query||[record.fa,record.en,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase().includes(query))).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
-  const byId=new Map(items().map(row=>[canonicalItemId(row.id,null,row),row]));
-  target.innerHTML=records.length?records.map(record=>{
+  const query=memorizedQuery.trim().toLocaleLowerCase(),all=memorizedRecords(),byId=new Map(items().map(row=>[canonicalItemId(row.id,null,row),row]));
+  const records=all.filter(record=>{const item=byId.get(record.itemId),text=[record.fa,record.en,item?.tr,item?.xf,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase();return (term==="all"||Number(record.bk)===Number(term))&&(!query||text.includes(query))}).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
+  const selectedVisible=records.filter(record=>selectedMemorized.has(record.itemId)).length;
+  const count=$("#memorizedWordCount");if(count)count.textContent=all.length+" memorized words";
+  target.innerHTML='<div class="memorized-list-toolbar"><label class="memorized-select-all"><input type="checkbox" id="memorizedSelectAll" '+(records.length&&selectedVisible===records.length?'checked':'')+' '+(!records.length?'disabled':'')+'> Select all shown</label><span class="mut" id="memorizedSelectionCount">'+selectedMemorized.size+' selected</span><button type="button" id="memorizedRemoveSelected" '+(!selectedMemorized.size?'disabled':'')+'>Remove selected</button><button type="button" class="danger" id="memorizedRemoveAll" '+(!all.length?'disabled':'')+'>Remove all from memorized</button></div><div class="memorized-list-scroll" role="region" aria-label="Memorized vocabulary list" tabindex="0">'+(records.length?records.map(record=>{
    const item=byId.get(record.itemId),fa=item?.fa||record.fa||"",en=item?.en||item?.sem?.enMeaning||record.en||"";
-   return '<article class="learning-mistake-entry memorized-word-entry"><div class="mut">TERM 0'+esc(item?.bk||record.bk||"?")+' · Chapter '+esc(item?.ch??record.ch??"?")+'</div><div class="fa" dir="rtl" lang="fa">'+esc(fa)+'</div><div dir="auto">'+esc(en)+'</div><div class="row"><button type="button" data-memorized-practice="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Practise</button><button type="button" data-memorized-card="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Vocabulary card</button><button type="button" data-memorized-remove="'+esc(record.itemId)+'">Remove</button></div></article>';
-  }).join(""):'<p class="mut">'+(memorizedRecords().length?"No memorized words match this search or term.":"You have not marked any words as memorized yet. Open a practice question and select “Mark memorized” to add it here.")+'</p>';
-  target.querySelectorAll("[data-memorized-practice]").forEach(button=>button.onclick=()=>{
-   const item=byId.get(button.dataset.memorizedPractice);if(!item)return;
-   term=String(item.bk);mode="imla";queueFilter="all";focusedLegacyId=String(item.id);showMemorized=false;makeQueue();render();
-  });
+   return '<article class="memorized-word-card"><div class="memorized-word-card-top"><label class="memorized-word-select"><input type="checkbox" data-memorized-select="'+esc(record.itemId)+'" '+(selectedMemorized.has(record.itemId)?'checked':'')+'><span class="mut">Select word</span></label><span class="mut">TERM 0'+esc(item?.bk||record.bk||"?")+' · Chapter '+esc(item?.ch??record.ch??"?")+'</span></div><div class="fa memorized-word-fa" dir="rtl" lang="fa">'+esc(fa)+'</div><div class="memorized-word-en" dir="auto">'+esc(en)+'</div>'+(item?.tr?'<div class="mut memorized-word-tr" dir="ltr">'+esc(item.tr)+'</div>':"")+'<div class="memorized-word-actions"><button type="button" data-memorized-practice="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Practise</button><button type="button" data-memorized-card="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Vocabulary card</button><button type="button" data-memorized-remove="'+esc(record.itemId)+'">Remove</button></div></article>';
+  }).join(""):'<p class="mut memorized-empty">'+(all.length?"No memorized words match this search or term.":"You have not marked any words as memorized yet. Open a practice question and select “Mark memorized” to add it here.")+'</p>')+'</div>';
+  const refreshSelection=()=>{const count=selectedMemorized.size,shown=records.filter(record=>selectedMemorized.has(record.itemId)).length,label=$("#memorizedSelectionCount"),remove=$("#memorizedRemoveSelected"),allBox=$("#memorizedSelectAll");if(label)label.textContent=count+" selected";if(remove)remove.disabled=!count;if(allBox){allBox.checked=records.length>0&&shown===records.length;allBox.indeterminate=shown>0&&shown<records.length}};
+  target.querySelectorAll("[data-memorized-select]").forEach(box=>box.onchange=()=>{if(box.checked)selectedMemorized.add(box.dataset.memorizedSelect);else selectedMemorized.delete(box.dataset.memorizedSelect);refreshSelection()});
+  $("#memorizedSelectAll").onchange=e=>{for(const record of records){if(e.target.checked)selectedMemorized.add(record.itemId);else selectedMemorized.delete(record.itemId)}renderMemorizedResults()};
+  $("#memorizedRemoveSelected").onclick=()=>{if(!selectedMemorized.size)return;const chosen=all.filter(record=>selectedMemorized.has(record.itemId));if(!window.confirm("Remove "+chosen.length+" selected word(s) from your memorized list? Your vocabulary and practice history will remain."))return;chosen.forEach(removeMemorizedRecord);renderMemorizedResults();updateMemorizedButton()};
+  $("#memorizedRemoveAll").onclick=()=>{if(!all.length)return;if(!window.confirm("Remove all "+all.length+" word(s) from memorized? This only clears the memorized/bookmark flags; vocabulary and practice history will remain."))return;all.forEach(removeMemorizedRecord);selectedMemorized.clear();renderMemorizedResults();updateMemorizedButton()};
+  target.querySelectorAll("[data-memorized-practice]").forEach(button=>button.onclick=()=>{const item=byId.get(button.dataset.memorizedPractice);if(!item)return;term=String(item.bk);mode="imla";queueFilter="all";difficultyFilter="all";spellingFilter="all";memorizedFilter="all";focusedLegacyId=String(item.id);showMemorized=false;makeQueue();render()});
   target.querySelectorAll("[data-memorized-card]").forEach(button=>button.onclick=()=>{const item=byId.get(button.dataset.memorizedCard);if(item)window.openSharedVocabularyCard?.(item.id,button,item)});
-  target.querySelectorAll("[data-memorized-remove]").forEach(button=>button.onclick=()=>{const record=memorizedRecords().find(item=>item.itemId===button.dataset.memorizedRemove);window.VocabMemorizedWords.unmark(button.dataset.memorizedRemove);if(record?.legacyId)window.__setDoneId?.(record.legacyId,false);renderMemorizedResults();updateMemorizedButton()});
+  target.querySelectorAll("[data-memorized-remove]").forEach(button=>button.onclick=()=>{const record=all.find(item=>item.itemId===button.dataset.memorizedRemove);removeMemorizedRecord(record);renderMemorizedResults();updateMemorizedButton()});
  }
  function renderMemorizedList(){
   const root=$("#learningExercise");if(!root)return;
-  root.innerHTML='<div class="panel learning-notebook memorized-words-list"><div class="row"><div><h3>Memorized words · واژه‌های حفظ‌شده</h3><p class="mut">Your personal list, saved on this device and shared across all three terms.</p></div><button type="button" id="closeMemorizedWords">Back to practice</button></div><label for="memorizedWordSearch">Search Persian or English</label><input id="memorizedWordSearch" type="search" dir="auto" placeholder="Search your memorized words…"><div class="mut" id="memorizedWordCount">'+memorizedCount()+' memorized words</div><div id="memorizedWordResults"></div></div>';
+  root.innerHTML='<div class="panel learning-notebook memorized-words-list"><div class="memorized-list-heading"><div><h3>Memorized words · واژه‌های حفظ‌شده</h3><p class="mut">Your personal list, saved on this device and shared across all three terms. Removing a word does not delete vocabulary or practice history.</p></div><button type="button" id="closeMemorizedWords">Back to practice</button></div><div class="memorized-search-row"><label for="memorizedWordSearch">Search Persian, transliteration or English</label><input id="memorizedWordSearch" type="search" dir="auto" placeholder="Search your memorized words…"><div class="mut" id="memorizedWordCount">'+memorizedCount()+' memorized words</div></div><div id="memorizedWordResults"></div></div>';
   const input=$("#memorizedWordSearch");input.value=memorizedQuery;input.oninput=()=>{memorizedQuery=input.value;renderMemorizedResults()};
   $("#closeMemorizedWords").onclick=()=>{showMemorized=false;exercise()};renderMemorizedResults();
  }
