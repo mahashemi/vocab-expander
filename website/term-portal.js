@@ -295,8 +295,11 @@
   const request=++tabRequest;
   // A click-driven tab change supersedes any route boot still awaiting data.
   // Without this, a pending #/learning load can finish after the learner opens
-  // Memorized and silently restore the old route.
+  // Memorized and silently restore the old route. Release the old
+  // route-application guard as well; otherwise syncRoute() remains blocked
+  // after the stale async applyRoute() exits.
   ++routeRequest;
+  applyingRoute=false;
   try{
    if(t==="verbs")await window.ensureAllTermsLoaded();
    else if(t==="school"||t==="memorized")await window.ensureLearningSchool();
