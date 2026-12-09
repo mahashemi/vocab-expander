@@ -182,9 +182,12 @@
   // have changed persian_done_v1 since the last Learning School render.
   legacyDoneSnapshot=null;
   const query=memorizedQuery.trim().toLocaleLowerCase(),all=memorizedRecords(),byId=new Map(items().map(row=>[canonicalItemId(row.id,null,row),row]));
-  // The memorized library is global across terms; the active practice-term\n  // filter must never hide a saved word from this dedicated page.\n  const records=all.filter(record=>{const item=byId.get(record.itemId),text=[record.fa,record.en,item?.tr,item?.xf,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase();return !query||text.includes(query)}).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
+  // The memorized library is global across terms; the active practice-term
+  // filter must never hide a saved word from this dedicated page.
+  const records=all.filter(record=>{const item=byId.get(record.itemId),text=[record.fa,record.en,item?.tr,item?.xf,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase();return !query||text.includes(query)}).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
   const selectedVisible=records.filter(record=>selectedMemorized.has(record.itemId)).length;
-  const count=$("#memorizedWordCount");if(count)count.textContent=all.length+" memorized words";
+  const count=$("#memorizedWordCount");if(count)count.textContent=records.length+" shown · "+all.length+" saved";
+  const savedCount=$("#memorizedSavedCount");if(savedCount)savedCount.textContent=all.length;
   target.innerHTML='<div class="memorized-list-toolbar"><label class="memorized-select-all"><input type="checkbox" id="memorizedSelectAll" '+(records.length&&selectedVisible===records.length?'checked':'')+' '+(!records.length?'disabled':'')+'> Select all shown</label><span class="mut" id="memorizedSelectionCount">'+selectedMemorized.size+' selected</span><button type="button" id="memorizedRemoveSelected" '+(!selectedMemorized.size?'disabled':'')+'>Remove selected</button><button type="button" class="danger" id="memorizedRemoveAll" '+(!all.length?'disabled':'')+'>Remove all from memorized</button></div><div class="memorized-list-scroll" role="region" aria-label="Memorized vocabulary list" tabindex="0">'+(records.length?records.map(record=>{
    const item=byId.get(record.itemId),fa=item?.fa||record.fa||"",en=item?.en||item?.sem?.enMeaning||record.en||"";
    return '<article class="memorized-word-card memorized-word-entry"><div class="memorized-word-card-top"><label class="memorized-word-select"><input type="checkbox" data-memorized-select="'+esc(record.itemId)+'" '+(selectedMemorized.has(record.itemId)?'checked':'')+'><span class="mut">Select word</span></label><span class="mut">TERM 0'+esc(item?.bk||record.bk||"?")+' · Chapter '+esc(item?.ch??record.ch??"?")+'</span></div><div class="fa memorized-word-fa" dir="rtl" lang="fa">'+esc(fa)+'</div><div class="memorized-word-en" dir="auto">'+esc(en)+'</div>'+(item?.tr?'<div class="mut memorized-word-tr" dir="ltr">'+esc(item.tr)+'</div>':"")+'<div class="memorized-word-actions"><button type="button" data-memorized-practice="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Practise</button><button type="button" data-memorized-card="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Vocabulary card</button><button type="button" data-memorized-remove="'+esc(record.itemId)+'">Remove</button></div></article>';
@@ -199,10 +202,47 @@
   target.querySelectorAll("[data-memorized-remove]").forEach(button=>button.onclick=()=>{const record=all.find(item=>item.itemId===button.dataset.memorizedRemove);removeMemorizedRecord(record);renderMemorizedResults();updateMemorizedButton()});
  }
  function renderMemorizedList(){
-  const root=$("#learningExercise");if(!root)return;
-  root.innerHTML='<div class="panel learning-notebook memorized-words-list"><div class="memorized-list-heading"><div><h3>Memorized words · واژه‌های حفظ‌شده</h3><p class="mut">Your personal list, saved on this device and shared across all three terms. Removing a word does not delete vocabulary or practice history.</p></div><button type="button" id="closeMemorizedWords">Back to practice</button></div><div class="memorized-search-row"><label for="memorizedWordSearch">Search Persian, transliteration or English</label><input id="memorizedWordSearch" type="search" dir="auto" placeholder="Search your memorized words…"><div class="mut" id="memorizedWordCount">'+memorizedCount()+' memorized words</div></div><div id="memorizedWordResults"></div></div>';
+  const root=$("#v");if(!root)return;
+  // A new visit starts with an unfiltered collection; do not let an old query
+  // hide bookmarks added from Flashcards or another practice screen.
+  memorizedQuery="";selectedMemorized.clear();
+  // The standalone route bypasses the normal Learning School shell, so build
+  // the shared canonical identity index before resolving stored bookmarks.
+  buildIdentity();
+  root.innerHTML='<section class="memorized-words-list memorized-library-page" aria-labelledby="memorizedLibraryTitle"><style>'+
+   '.memorized-library-page{max-width:980px;margin:12px auto 28px;padding:clamp(16px,3vw,30px);border:1px solid var(--bd);border-radius:24px;background:var(--card);box-shadow:var(--shadow)}'+
+   '.memorized-library-page .memorized-list-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:0 0 20px;border-bottom:1px solid var(--bd)}'+
+   '.memorized-library-page .memorized-heading-copy{min-width:0}.memorized-library-page .memorized-kicker{font-size:11px;letter-spacing:.14em;font-weight:850;color:var(--gold)}'+
+   '.memorized-library-page h3{margin:5px 0 7px;font-size:clamp(24px,4vw,32px);line-height:1.25;color:var(--ink)}'+
+   '.memorized-library-page .memorized-intro{max-width:650px;margin:0;color:var(--mut);font-size:14px;line-height:1.7}'+
+   '.memorized-library-page #closeMemorizedWords{flex:0 0 auto;min-height:42px;border-radius:999px;background:var(--soft);border-color:var(--bd);color:var(--ac);font-weight:750}'+
+   '.memorized-library-page .memorized-library-stats{display:flex;align-items:center;gap:10px;margin:18px 0 14px;flex-wrap:wrap}'+
+   '.memorized-library-page .memorized-count-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--bd);border-radius:999px;background:var(--soft);font-size:13px;font-weight:800;color:var(--ink)}'+
+   '.memorized-library-page .memorized-count-pill strong{font-variant-numeric:tabular-nums;color:var(--ac)}'+
+   '.memorized-library-page .memorized-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 14px;align-items:center;padding:14px;margin:14px 0 10px;border:1px solid var(--bd);border-radius:16px;background:color-mix(in srgb,var(--soft) 55%,var(--card))}'+
+   '.memorized-library-page .memorized-search-row label{grid-column:1/-1;font-size:12px;font-weight:800;color:var(--mut)}'+
+   '.memorized-library-page .memorized-search-row input{width:100%;min-width:0;margin:0;min-height:46px;border-radius:12px;background:var(--card)}'+
+   '.memorized-library-page #memorizedWordCount{font-size:12px;white-space:nowrap}'+
+   '.memorized-library-page .memorized-list-toolbar{position:sticky;top:8px;z-index:5;display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:11px 12px;margin:12px 0;border:1px solid var(--bd);border-radius:15px;background:color-mix(in srgb,var(--card) 96%,transparent);box-shadow:0 5px 18px rgba(20,35,29,.07);backdrop-filter:blur(10px)}'+
+   '.memorized-library-page .memorized-list-toolbar .memorized-select-all{display:flex;align-items:center;gap:8px;margin-inline-end:auto;font-size:13px;font-weight:750;color:var(--ink)}'+
+   '.memorized-library-page .memorized-list-toolbar input{width:18px;height:18px;margin:0;accent-color:var(--ac)}'+
+   '.memorized-library-page .memorized-list-toolbar button{min-height:40px;border-radius:999px;padding:8px 14px;font-size:12px;font-weight:800}'+
+   '.memorized-library-page .memorized-list-toolbar .danger{color:#a33;border-color:#d9aaa5;background:#fff8f6}'+
+   '.memorized-library-page .memorized-list-scroll{max-height:min(62vh,680px);overflow:auto;overscroll-behavior:contain;padding:2px 3px 12px;scrollbar-gutter:stable}'+
+   '.memorized-library-page .memorized-word-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 16px;align-items:center;padding:16px 18px;margin:10px 0;border:1px solid var(--bd);border-radius:17px;background:var(--card);box-shadow:0 3px 12px rgba(25,40,32,.045)}'+
+   '.memorized-library-page .memorized-word-card-top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:7px;border-bottom:1px solid color-mix(in srgb,var(--bd) 70%,transparent)}'+
+   '.memorized-library-page .memorized-word-select{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mut)}'+
+   '.memorized-library-page .memorized-word-select input{width:17px;height:17px;margin:0;accent-color:var(--ac)}'+
+   '.memorized-library-page .memorized-word-fa{grid-column:1/-1;margin:7px 0 0;font-family:Vazirmatn,Tahoma,sans-serif;font-size:clamp(25px,4vw,32px);font-weight:700;line-height:1.65;text-align:right;color:var(--ink)}'+
+   '.memorized-library-page .memorized-word-en{font-size:15px;line-height:1.55;direction:ltr;unicode-bidi:isolate;text-align:left;color:var(--fg)}'+
+   '.memorized-library-page .memorized-word-tr{font-size:12px;direction:ltr;unicode-bidi:isolate;text-align:left}'+
+   '.memorized-library-page .memorized-word-actions{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--bd) 70%,transparent)}'+
+   '.memorized-library-page .memorized-word-actions button{min-height:37px;padding:7px 13px;border-radius:999px;font-size:12px;font-weight:750}'+
+   '.memorized-library-page .memorized-empty{padding:42px 18px;text-align:center;border:1px dashed var(--bd);border-radius:16px;color:var(--mut);line-height:1.8}'+
+   '@media(max-width:640px){.memorized-library-page{padding:15px;margin:8px -4px 20px;border-radius:18px}.memorized-library-page .memorized-list-heading{display:grid}.memorized-library-page #closeMemorizedWords{justify-self:start}.memorized-library-page .memorized-search-row{grid-template-columns:minmax(0,1fr)}.memorized-library-page #memorizedWordCount{white-space:normal}.memorized-library-page .memorized-list-toolbar{top:4px;gap:7px}.memorized-library-page .memorized-list-toolbar .memorized-select-all{flex-basis:100%}.memorized-library-page .memorized-list-toolbar button{flex:1 1 auto}.memorized-library-page .memorized-word-card{padding:13px}.memorized-library-page .memorized-word-actions button{flex:1 1 auto}}'+
+   '</style><div class="memorized-list-heading"><div class="memorized-heading-copy"><div class="memorized-kicker">YOUR PERSONAL VOCABULARY COLLECTION</div><h3 id="memorizedLibraryTitle">Memorized words · واژه‌های حفظ‌شده</h3><p class="memorized-intro">A quiet place to revisit the words you have saved across all three terms. Remove bookmarks at any time; your vocabulary and practice history stay untouched.</p></div><button type="button" id="closeMemorizedWords">← Back to Learning School</button></div><div class="memorized-library-stats"><span class="memorized-count-pill"><strong id="memorizedSavedCount">'+memorizedCount()+'</strong> saved words</span><span class="mut">Stored on this device · shared across Terms 01–03</span></div><div class="memorized-search-row"><label for="memorizedWordSearch">Find a saved word</label><input id="memorizedWordSearch" type="search" dir="auto" autocomplete="off" placeholder="Search Persian, transliteration or English…"><div class="mut" id="memorizedWordCount">'+memorizedCount()+' memorized words</div></div><div id="memorizedWordResults"></div></section>';
   const input=$("#memorizedWordSearch");input.value=memorizedQuery;input.oninput=()=>{memorizedQuery=input.value;renderMemorizedResults()};
-  $("#closeMemorizedWords").onclick=()=>{showMemorized=false;location.hash="#/learning"};renderMemorizedResults();
+  $("#closeMemorizedWords").onclick=()=>{showMemorized=false;window.gotoTab?.("school")};renderMemorizedResults();
  }
  function stats(){const h=history(),errors=new Map();for(const event of h)if(event.modeId==="imla")for(const type of event.errorTypes||[])errors.set(type,(errors.get(type)||0)+1);const spellingPatterns=[...errors].sort((a,b)=>b[1]-a[1]).slice(0,3);return {attempts:h.length,correct:h.filter(x=>x.correct).length,items:new Set(h.map(x=>x.itemId)).size,mistakes:notebookRows().length,spellingPatterns}}
  function makeQueue(){
@@ -416,11 +456,11 @@
    focusedLegacyId=null;makeQueue();render();
   });
   $("#learningNotebook").onclick=()=>{showMistakes=true;showMemorized=false;exercise()};
-  $("#learningMemorized").onclick=()=>{window.gotoTab?.("memorized")};
+  $("#learningMemorized").onclick=()=>{location.hash="#/memorized"};
   const dictationButton=$("#learningDictation");if(dictationButton)dictationButton.onclick=()=>{mode="dictation";dictationSession=null;render()};
   if(mode==="dictation")renderDictation();else exercise();
   if(mode!=="dictation"&&!window.__learningSchoolFirstExerciseMarked&&current&&window.performance&&window.performance.mark){window.__learningSchoolFirstExerciseMarked=true;window.performance.mark("vocab-learning-school-first-exercise")}
  }
- window.openMemorizedWordsPage=()=>{showMemorized=true;showMistakes=false;window.learningSchool()};
+ window.openMemorizedWordsPage=()=>{showMemorized=true;showMistakes=false;renderMemorizedList()};
  window.learningSchool=()=>{window.ensureSharedVocabularyModal?.();if(mode==="dictation"){mode="imla";dictationSession=null}makeQueue();render()};
 })();

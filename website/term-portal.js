@@ -204,6 +204,8 @@
  window.syncVocabRoute=syncRoute;
  async function applyRoute(){
   const request=++routeRequest;
+  // Browser/history navigation supersedes any click-driven tab transition.
+  ++tabRequest;
   const raw=location.hash||"#/";
   if(raw==="#/"||raw==="#"){
    applyingRoute=true;activeTerm=null;tab="portal";bkSel.value="all";fillCh();$id("termNav").hidden=true;window.__vocabRouteLesson=null;render();applyingRoute=false;return;
@@ -293,13 +295,26 @@
  };
  window.gotoTab=async function(t){
   const request=++tabRequest;
+  // A click-driven tab change supersedes any route boot still awaiting data.
+  // Without this, a pending #/learning load can finish after the learner opens
+  // Memorized and silently restore the old route. Release the old
+  // route-application guard as well; otherwise syncRoute() remains blocked
+  // after the stale async applyRoute() exits.
+  ++routeRequest;
+  applyingRoute=false;
   try{
    if(t==="verbs")await window.ensureAllTermsLoaded();
-   else if(t==="school")await window.ensureLearningSchool();
+   else if(t==="school"||t==="memorized")await window.ensureLearningSchool();
    else if(["khulasa","speeches","essays"].includes(t)&&activeTerm)await window.ensureFeatureLoaded(activeTerm,t==="essays"?"essays":t);
   }catch(error){const status=$id("globalSearchMeta");if(status)status.textContent="This learning section could not be loaded. Please retry.";console.error(error);return}
   if(request!==tabRequest)return;
-  tab=t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));bkSel.hidden=true;chSel.hidden=!(["cards","quiz","khulasa"].includes(t)||(t==="home"&&activeTerm===3&&window.TERM03_UNIT_CHUNK_MODE===true));deck=[];idx=0;flip=false;render()
+  // Reassert ownership after awaiting module loading: a route event from the
+  // page's initial hash may have started while this click was waiting.
+  ++routeRequest;
+  applyingRoute=false;
+  tab=t;
+  if(t==="memorized"){activeTerm=null;$id("termNav").hidden=true;window.__vocabRouteLesson=null}
+  document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));bkSel.hidden=true;chSel.hidden=!(["cards","quiz","khulasa"].includes(t)||(t==="home"&&activeTerm===3&&window.TERM03_UNIT_CHUNK_MODE===true));deck=[];idx=0;flip=false;render()
  };
  document.addEventListener("change",e=>{if(e.target&&["newestanLesson","speechChapter","khulasaChapter","ch"].includes(e.target.id))syncRoute()});
  window.addEventListener("hashchange",applyRoute);
