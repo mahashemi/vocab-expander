@@ -621,11 +621,13 @@ async function waitFor(page, expression, label, timeout = 60000) {
     // affect the active practice queue rather than navigating to another view.
     const filterLayout = await page.evaluate(() => ({
       controls: ['#learningTerm','#learningDifficulty','#learningSpelling','#learningMemorizedFilter'].filter(selector=>!!document.querySelector(selector)).length,
+      spellingPriorityGrouped: document.querySelector('#imlaFilterControls')?.parentElement?.classList.contains('learning-filterbar')===true,
+      soundFilterLabel: document.querySelector('#learningSpelling option[value="sound"]')?.textContent||'',
       gridColumns: getComputedStyle(document.querySelector('.learning-filterbar')).gridTemplateColumns,
       width: document.documentElement.scrollWidth,
       viewport: window.innerWidth
     }));
-    if(filterLayout.controls!==4||filterLayout.width>filterLayout.viewport+1) {
+    if(filterLayout.controls!==4||!filterLayout.spellingPriorityGrouped||!filterLayout.soundFilterLabel.includes('near-sound')||filterLayout.width>filterLayout.viewport+1) {
       throw new Error('Unified Learning School filter bar is incomplete or overflows: '+JSON.stringify(filterLayout));
     }
     const filterSeed = await page.evaluate(() => {
