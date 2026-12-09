@@ -136,6 +136,7 @@
   legacyDoneSnapshot=doneIds;
   const byCanonical=new Map(items().map(item=>[canonicalItemId(item.id,null,item),item]));
   const sourceRows=new Map((window.__getAllVocabRows?.()||[]).map(item=>[String(item.id),item]));
+  const legacyDebug={doneCount:doneIds.size,firstLegacy:[...doneIds][0]||null,sourceRows:sourceRows.size,aliasValid:!!identitySnapshot?.aliasIndex?.valid,resolvedStatus:null,resolvedItemId:null,sourceFound:false};
   // The static Learning School index may carry canonical row IDs, while the
   // original Flashcards store carries legacy occurrence IDs. Resolve aliases
   // first; when full term rows are already loaded, use the source row's
@@ -143,10 +144,13 @@
   for(const legacyId of doneIds){
    const legacy=String(legacyId);
    const resolved=window.VocabLearningIdentity.resolveLegacyId(identitySnapshot?.aliasIndex,legacy);
+   if(legacy===legacyDebug.firstLegacy)legacyDebug.resolvedStatus=resolved.status;
    let itemId=resolved.status==="resolved"?resolved.itemId:"";
+   if(legacy===legacyDebug.firstLegacy)legacyDebug.resolvedItemId=itemId||null;
    let item=itemId?byCanonical.get(itemId):null;
    if(!item){
     const source=sourceRows.get(legacy);
+    if(legacy===legacyDebug.firstLegacy)legacyDebug.sourceFound=!!source;
     if(source){
      itemId=canonicalItemId(source.id,null,source);
      item=byCanonical.get(itemId)||source;
@@ -155,6 +159,7 @@
    if(!itemId||!item||records.has(itemId))continue;
    records.set(itemId,{itemId,legacyId:legacy,fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0,markedAt:""});
   }
+  window.__memorizedLegacyDiagnostics=legacyDebug;
   return [...records.values()];
  }
  function memorizedCount(){return memorizedRecords().length}
