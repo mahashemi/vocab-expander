@@ -132,15 +132,25 @@
   const records=new Map(window.VocabMemorizedWords.list().map(record=>[record.itemId,record]));
   const doneIds=legacyDoneIds();
   const byCanonical=new Map(items().map(item=>[canonicalItemId(item.id,null,item),item]));
-  // The static Learning School index uses canonical IDs, while the original
-  // Flashcards store uses legacy occurrence IDs. Resolve through the manifest
-  // alias index instead of comparing those two different ID formats directly.
+  const sourceRows=new Map((window.__getAllVocabRows?.()||[]).map(item=>[String(item.id),item]));
+  // The static Learning School index may carry canonical row IDs, while the
+  // original Flashcards store carries legacy occurrence IDs. Resolve aliases
+  // first; when full term rows are already loaded, use the source row's
+  // legacyStableKey as a second exact route to the same canonical identity.
   for(const legacyId of doneIds){
-   const resolved=window.VocabLearningIdentity.resolveLegacyId(identitySnapshot?.aliasIndex,String(legacyId));
-   if(resolved.status!=="resolved"||records.has(resolved.itemId))continue;
-   const item=byCanonical.get(resolved.itemId);
-   if(!item)continue;
-   records.set(resolved.itemId,{itemId:resolved.itemId,legacyId:String(legacyId),fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0,markedAt:""});
+   const legacy=String(legacyId);
+   const resolved=window.VocabLearningIdentity.resolveLegacyId(identitySnapshot?.aliasIndex,legacy);
+   let itemId=resolved.status==="resolved"?resolved.itemId:"";
+   let item=itemId?byCanonical.get(itemId):null;
+   if(!item){
+    const source=sourceRows.get(legacy);
+    if(source){
+     itemId=canonicalItemId(source.id,null,source);
+     item=byCanonical.get(itemId)||source;
+    }
+   }
+   if(!itemId||!item||records.has(itemId))continue;
+   records.set(itemId,{itemId,legacyId:legacy,fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0,markedAt:""});
   }
   return [...records.values()];
  }

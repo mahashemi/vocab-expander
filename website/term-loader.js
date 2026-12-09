@@ -11,7 +11,7 @@
     3: 2161
   });
 
-  const assetVersion = "20261209-memorized-identity-v3";
+  const assetVersion = "20261209-memorized-source-map-v4";
   window.VOCAB_DATA_VERSION = assetVersion;
   const sharedSemanticScript = "semantic-meanings.js";
   const term01CoreScripts = [
