@@ -629,38 +629,36 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Unified Learning School filter bar is incomplete or overflows: '+JSON.stringify(filterLayout));
     }
     const filterSeed = await page.evaluate(() => {
-      const currentId=document.querySelector('.learning-question')?.dataset.currentLegacyId;
-      const row=window.LEARNING_SCHOOL_DATA.rows.find(item=>String(item.id)===String(currentId));
-      if(!row)throw new Error('Could not locate the current practice item for filter testing');
-      const itemId=window.VocabLearningManifest.identityForRow(row);
-      window.VocabMemorizedWords.mark({itemId,legacyId:String(row.id),fa:String(row.fa),en:String(row.en||''),bk:Number(row.bk),ch:Number(row.ch)});
-      window.__setDoneId(row.id,true);
-      return {id:String(row.id),itemId};
+      const question=document.querySelector('.learning-question'),button=document.querySelector('#learningMarkMemorized');
+      if(!question||!button)throw new Error('Could not locate the current practice item and its memorized control');
+      const id=String(question.dataset.currentLegacyId);
+      if(button.getAttribute('aria-pressed')!=='true')button.click();
+      const row=window.LEARNING_SCHOOL_DATA.rows.find(item=>String(item.id)===id);
+      return {id,itemId:row?window.VocabLearningManifest.identityForRow(row):''};
     });
     await page.locator('#learningMemorizedFilter').selectOption('only');
     await page.waitForFunction(expected=>document.querySelector('.learning-question')?.dataset.currentLegacyId===expected,filterSeed.id);
     await page.locator('#learningMemorizedFilter').selectOption('hide');
     await page.waitForFunction(expected=>document.querySelector('.learning-question')?.dataset.currentLegacyId!==expected,filterSeed.id);
     await page.locator('#learningMemorizedFilter').selectOption('all');
-    await page.evaluate(seed=>{window.VocabMemorizedWords.unmark(seed.itemId);window.__setDoneId(seed.id,false)},filterSeed);
     console.log('PASS: term, difficulty, spelling and memorized filters share one responsive toolbar; memorized-only and hide filters change the active queue');
 
     // Bulk selection and clear-all only remove memorized flags, never vocabulary
     // rows or practice history. Confirm and cancel paths are both exercised.
-    const bulkSeed = await page.evaluate(() => {
-      const rows=window.LEARNING_SCHOOL_DATA.rows.filter(row=>row.fa).slice(0,2);
+    const bulkSeed = await page.evaluate(excludeId => {
+      const rows=window.LEARNING_SCHOOL_DATA.rows.filter(row=>row.fa&&String(row.id)!==excludeId).slice(0,2);
       for(const row of rows){
         const itemId=window.VocabLearningManifest.identityForRow(row);
         window.VocabMemorizedWords.mark({itemId,legacyId:String(row.id),fa:String(row.fa),en:String(row.en||''),bk:Number(row.bk),ch:Number(row.ch)});
         window.__setDoneId(row.id,true);
       }
       return rows.map(row=>String(row.id));
-    });
+    },filterSeed.id);
     await page.locator('#learningMemorized').click();
     await page.waitForSelector('#memorizedSelectAll');
     await page.locator('#memorizedSelectAll').check();
     const selectedCount=await page.locator('#memorizedSelectionCount').textContent();
-    if(!selectedCount.includes('2 selected'))throw new Error('Select all did not select the visible memorized words: '+selectedCount);
+    if(!selectedCount.includes('3 selected'))throw new Error('Select all did not select the visible memorized words: '+selectedCount);
     page.once('dialog',dialog=>dialog.accept());
     await page.locator('#memorizedRemoveSelected').click();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length===0);
