@@ -209,6 +209,9 @@
  }
  function renderMemorizedList(){
   const root=$("#v");if(!root)return;
+  // A new visit starts with an unfiltered collection; do not let an old query
+  // hide bookmarks added from Flashcards or another practice screen.
+  memorizedQuery="";selectedMemorized.clear();
   // The standalone route bypasses the normal Learning School shell, so build
   // the shared canonical identity index before resolving stored bookmarks.
   buildIdentity();
