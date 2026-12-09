@@ -202,7 +202,6 @@
   if(location.hash!==next)location.hash=next;
  }
  window.syncVocabRoute=syncRoute;
- window.__getVocabRouteDebug=()=>({tab,activeTerm,applyingRoute,routeRequest,tabRequest,expected:currentRoute(),hash:location.hash});
  async function applyRoute(){
   const request=++routeRequest;
   // Browser/history navigation supersedes any click-driven tab transition.
