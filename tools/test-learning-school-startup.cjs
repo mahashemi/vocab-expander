@@ -615,6 +615,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if(legacyRemoved!==0)throw new Error('Removing a legacy memorized word did not clear the original flashcard progress flag');
     console.log('PASS: existing flashcard bookmarks have a visible list and stay synchronized with Learning School');
 
+    await page.locator("#closeMemorizedWords").click();
+    await page.waitForSelector(".learning-question #learningAnswer");
     // The global filters are kept together and the memorized-only/hide filters
     // affect the active practice queue rather than navigating to another view.
     const filterLayout = await page.evaluate(() => ({
@@ -640,6 +642,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.locator('#learningMemorizedFilter').selectOption('hide');
     await page.waitForFunction(expected=>document.querySelector('.learning-question')?.dataset.currentLegacyId!==expected,filterSeed.id);
     await page.locator('#learningMemorizedFilter').selectOption('all');
+    await page.evaluate(seed=>{window.VocabMemorizedWords.unmark(seed.itemId);window.__setDoneId(seed.id,false)},filterSeed);
     console.log('PASS: term, difficulty, spelling and memorized filters share one responsive toolbar; memorized-only and hide filters change the active queue');
 
     // Bulk selection and clear-all only remove memorized flags, never vocabulary
