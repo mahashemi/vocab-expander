@@ -591,11 +591,15 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if(!legacyBookmark.ids.length||!legacyBookmark.record)throw new Error('Flashcard memorized action did not save its original progress key');
     await page.locator('#viewMemorized').click();
     await page.waitForFunction(()=>location.hash==='#/memorized',{timeout:30000});
-    await page.waitForSelector('#memorizedWordResults [data-memorized-card]');
+    await page.waitForSelector('#memorizedWordResults',{timeout:30000});
     const flashcardList = await page.evaluate(() => ({
       count:document.querySelectorAll('#memorizedWordResults [data-memorized-card]').length,
       word:document.querySelector('#memorizedWordResults .memorized-word-fa')?.textContent||'',
-      title:document.querySelector('.memorized-words-list h3')?.textContent||''
+      title:document.querySelector('.memorized-words-list h3')?.textContent||'',
+      legacyIds:window.__getDoneIds?.()||[],
+      savedLegacy:JSON.parse(localStorage.getItem('persian_done_v1')||'[]'),
+      sharedRecords:window.VocabMemorizedWords?.list?.().length||0,
+      hash:location.hash
     }));
     if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.title.includes('Memorized words')) {
       throw new Error('Flashcards did not open the shared memorized words list: '+JSON.stringify(flashcardList));
