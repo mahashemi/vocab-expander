@@ -98,6 +98,9 @@
   return difficultySnapshot.get(canonicalItemId(item.id,null,item))||"medium";
  }
  function legacyDoneIds(){if(!legacyDoneSnapshot)legacyDoneSnapshot=new Set((window.__getDoneIds?.()||[]).map(String));return legacyDoneSnapshot}
+ // Flashcards and Learning School share the legacy bookmark store. Invalidate
+ // the cached snapshot whenever Flashcards persists a bookmark change.
+ window.__invalidateLearningMemorizedSnapshot=()=>{legacyDoneSnapshot=null};
  const SOUND_FAMILIES=["سصث","زذضظ","تط","حه","قغ"];
  const VISUAL_FAMILIES=["بپتث","جچحخ","دذ","رڑزژ","سش","صض","طظ","عغ","کگ"];
  function hasFamily(text,families){const value=String(text||"").normalize("NFC");return families.some(group=>[...group].some(ch=>value.includes(ch)))}
