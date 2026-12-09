@@ -561,6 +561,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
         actions:document.querySelectorAll('#memorizedWordResults [data-memorized-practice]').length,
         word:document.querySelector('#memorizedWordResults .fa')?.textContent||'',
         search:!!document.querySelector('#memorizedWordSearch'),
+        dedicatedPage:!!document.querySelector('.memorized-library-page'),
+        learningFiltersVisible:!!document.querySelector('.learning-filterbar'),
         stored:JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length,
         openMemorizedType:typeof window.openMemorizedWordsPage,
         learningSchoolType:typeof window.learningSchool,
@@ -574,8 +576,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if(memorizedList.hash!=='#/memorized')throw new Error('Memorized button did not retain its dedicated route: '+JSON.stringify(memorizedList));
     await page.waitForSelector('#memorizedWordResults',{state:'attached',timeout:30000});
     if(memorizedList.actions!==1)throw new Error('Memorized route did not render the saved record: '+JSON.stringify(memorizedList));
-    if(!memorizedList.title.includes('Memorized words')||memorizedList.count!==1||!memorizedList.word||!memorizedList.search) {
-      throw new Error('Memorized words list did not show the saved word and search: '+JSON.stringify(memorizedList));
+    if(!memorizedList.title.includes('Memorized words')||memorizedList.count!==1||!memorizedList.word||!memorizedList.search||!memorizedList.dedicatedPage||memorizedList.learningFiltersVisible) {
+      throw new Error('Memorized words did not render as a standalone library page: '+JSON.stringify(memorizedList));
     }
     await page.reload({waitUntil:'load',timeout:120000});
     // A refresh on the dedicated route must restore the memorized library, not
@@ -588,10 +590,16 @@ async function waitFor(page, expression, label, timeout = 60000) {
       stored:JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length,
       schoolModule:typeof window.learningSchool,
       memorizedRoute:typeof window.openMemorizedWordsPage,
+      dedicatedPage:!!document.querySelector('.memorized-library-page'),
+      learningFiltersVisible:!!document.querySelector('.learning-filterbar'),
       body:(document.body?.innerText||'').slice(0,700)
     }));
     const afterReload=afterReloadState.actions;
-    if(afterReload!==1)throw new Error('Memorized words collection did not survive a page reload: '+JSON.stringify(afterReloadState));
+    if(afterReload!==1||!afterReloadState.dedicatedPage||afterReloadState.learningFiltersVisible)throw new Error('Memorized library did not survive refresh as a standalone page: '+JSON.stringify(afterReloadState));
+    await page.setViewportSize({width:390,height:844});
+    const mobileLibrary=await page.evaluate(()=>({viewport:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth,pageWidth:document.querySelector('.memorized-library-page')?.getBoundingClientRect().width,searchVisible:!!document.querySelector('#memorizedWordSearch'),toolbarVisible:!!document.querySelector('.memorized-list-toolbar')}));
+    if(mobileLibrary.scrollWidth>mobileLibrary.viewport+1||!mobileLibrary.searchVisible||!mobileLibrary.toolbarVisible)throw new Error('Memorized library has a mobile layout/overflow issue: '+JSON.stringify(mobileLibrary));
+    await page.setViewportSize({width:1365,height:900});
     await page.locator('#memorizedWordSearch').fill(memorizedSeed.record.fa);
     await page.waitForFunction(value=>document.querySelector('#memorizedWordResults')?.textContent.includes(value),memorizedSeed.record.fa);
     await page.locator('[data-memorized-practice]').click();
