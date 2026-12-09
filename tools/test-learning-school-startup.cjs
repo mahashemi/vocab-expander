@@ -599,6 +599,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
       legacyIds:window.__getDoneIds?.()||[],
       savedLegacy:JSON.parse(localStorage.getItem('persian_done_v1')||'[]'),
       sharedRecords:window.VocabMemorizedWords?.list?.().length||0,
+      sourceRows:window.__getAllVocabRows?.().length||0,
+      sourceMatch:(window.__getAllVocabRows?.()||[]).filter(row=>legacyIds.includes(String(row.id))).map(row=>({id:row.id,fa:row.fa,bk:row.bk,ch:row.ch})),
+      coreMatch:(window.LEARNING_SCHOOL_DATA?.rows||[]).filter(row=>legacyIds.includes(String(row.id))).map(row=>({id:row.id,fa:row.fa,bk:row.bk,ch:row.ch})),
+      aliasResult:window.VocabLearningIdentity?.resolveLegacyId?.(window.LEARNING_SCHOOL_DATA?.aliasIndex,legacyIds[0])||null,
+      aliasKeys:legacyIds[0]&&window.LEARNING_SCHOOL_DATA?.aliasIndex?.aliases?.[legacyIds[0]]||null,
       hash:location.hash
     }));
     if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.title.includes('Memorized words')) {
