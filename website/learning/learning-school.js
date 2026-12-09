@@ -4,7 +4,7 @@
  const $=s=>document.querySelector(s),esc=s=>{const d=document.createElement("div");d.textContent=s??"";return d.innerHTML.replace(/"/g,"&quot;")};
  const read=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||"[]");return Array.isArray(x)?x:[]}catch(_){return[]}};
  const write=x=>{try{localStorage.setItem(STORE,JSON.stringify(x.slice(-MAX_EVENTS)))}catch(_){}};
- let rowSnapshot=null,canonicalItemIds=new Set(),reviewMapBuilt=false;
+ let rowSnapshot=null,canonicalItemIds=new Set(),reviewMapBuilt=false,difficultySnapshot=null,legacyDoneSnapshot=null;
  const items=()=>rowSnapshot||(rowSnapshot=(()=>{
   const rows=Array.isArray(window.LEARNING_SCHOOL_DATA?.rows)?window.LEARNING_SCHOOL_DATA.rows.slice():(typeof window.__getAllVocabRows==="function"?window.__getAllVocabRows():[]);
   const custom=typeof window.__getCustomVocabRows==="function"?window.__getCustomVocabRows():[];
@@ -21,7 +21,7 @@
  const modeRegistry=window.VocabLearningModeRegistry.create(Object.values(modes));
  window.VocabLearningSchoolModeIds=modeRegistry.list().map(item=>item.id);
  if(["imla","imla-school","skip-gram","letter-sequence","meaning-recall","reverse-meaning"].some(id=>!modeRegistry.get(id)))throw new Error("The Learning School is missing a required independent learning mode.");
- let mode="imla",term="all",queueFilter="all",queue=[],index=0,current=null,prompt=null,hints=0,started=0,checked=false,identitySnapshot=null,reviewMap=new Map(),reviewCounts={new:0,due:0,weak:0},showMistakes=false,showMemorized=false,memorizedQuery="",focusedLegacyId=null,meaningLanguage="en",dictationSession=null,dictationIndex=0,dictationLength=10,dictationMarks={};
+ let mode="imla",term="all",queueFilter="all",difficultyFilter="all",spellingFilter="all",memorizedFilter="all",queue=[],index=0,current=null,prompt=null,hints=0,started=0,checked=false,identitySnapshot=null,reviewMap=new Map(),reviewCounts={new:0,due:0,weak:0},showMistakes=false,showMemorized=false,memorizedQuery="",selectedMemorized=new Set(),focusedLegacyId=null,meaningLanguage="en",dictationSession=null,dictationIndex=0,dictationLength=10,dictationMarks={};
  function buildIdentity(){
   if(identitySnapshot)return;
   const data=window.LEARNING_SCHOOL_DATA;
@@ -93,12 +93,28 @@
   element.setAttribute("aria-label","Recall confidence: "+label+", "+result.confidence+" percent. "+explanation);
   element.dataset.status=result.status;
  }
+ function itemDifficulty(item){
+  if(!difficultySnapshot){const grouped=new Map();for(const event of history()){if(!grouped.has(event.itemId))grouped.set(event.itemId,[]);grouped.get(event.itemId).push(event)}difficultySnapshot=new Map();for(const [id,events] of grouped){const accuracy=events.filter(event=>event.correct).length/events.length,errorEvents=events.filter(event=>!event.correct||(event.errorTypes||[]).length>0).length;const level=events.length>=3&&accuracy>=.85&&errorEvents===0?"easy":events.length>=2&&(accuracy<.6||errorEvents>=3)?"hard":"medium";difficultySnapshot.set(id,level)}}
+  return difficultySnapshot.get(canonicalItemId(item.id,null,item))||"medium";
+ }
+ function legacyDoneIds(){if(!legacyDoneSnapshot)legacyDoneSnapshot=new Set((window.__getDoneIds?.()||[]).map(String));return legacyDoneSnapshot}
+ const SOUND_FAMILIES=["سصث","زذضظ","تط","حه"];
+ const VISUAL_FAMILIES=["بپتث","جچحخ","دذ","رڑزژ","سش","صض","طظ","عغ","کگ"];
+ function hasFamily(text,families){const value=String(text||"").normalize("NFC");return families.some(group=>[...group].some(ch=>value.includes(ch)))}
+ function matchesGlobalFilters(item){
+  if(difficultyFilter!=="all"&&itemDifficulty(item)!==difficultyFilter)return false;
+  if(spellingFilter==="sound"&&!hasFamily(item.fa,SOUND_FAMILIES))return false;
+  if(spellingFilter==="visual"&&!hasFamily(item.fa,VISUAL_FAMILIES))return false;
+  if(memorizedFilter==="only"&&!isMemorized(item))return false;
+  if(memorizedFilter==="hide"&&isMemorized(item))return false;
+  return true;
+ }
  function eligibleRows(){
   const selected=modeRegistry.get(mode);
   let candidates=items().filter(x=>term==="all"||Number(x.bk)===Number(term));
   if(focusedLegacyId)candidates=candidates.filter(x=>String(x.id)===String(focusedLegacyId));
   const canonicalRows=window.VocabLearningManifest.selectPracticeRows(candidates,identitySnapshot?.aliasIndex,term);
-  return canonicalRows.filter(x=>selected&&selected.eligible(x,mode==="meaning-recall"?{language:meaningLanguage}:{}));
+  return canonicalRows.filter(x=>selected&&selected.eligible(x,mode==="meaning-recall"?{language:meaningLanguage}:{})).filter(matchesGlobalFilters);
  }
  function notebookRows(){
   const latest=new Map(),byLegacy=new Map();
@@ -111,7 +127,7 @@
  }
  function memorizedRecords(){
   const records=new Map(window.VocabMemorizedWords.list().map(record=>[record.itemId,record]));
-  const doneIds=new Set((window.__getDoneIds?.()||[]).map(String));
+  const doneIds=legacyDoneIds();
   for(const item of items()){
    if(!doneIds.has(String(item.id)))continue;
    const itemId=canonicalItemId(item.id,null,item);
@@ -120,35 +136,46 @@
   return [...records.values()];
  }
  function memorizedCount(){return memorizedRecords().length}
- function isMemorized(item){return !!item&&(window.VocabMemorizedWords.has(canonicalItemId(item.id,null,item))||(window.__getDoneIds?.()||[]).map(String).includes(String(item.id)))}
+ function isMemorized(item){return !!item&&(window.VocabMemorizedWords.has(canonicalItemId(item.id,null,item))||legacyDoneIds().has(String(item.id)))}
  function setMemorized(item,marked){
   if(!item)return;
   const itemId=canonicalItemId(item.id,null,item);
   if(marked)window.VocabMemorizedWords.mark({itemId,legacyId:String(item.id),fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0});
   else window.VocabMemorizedWords.unmark(itemId);
-  window.__setDoneId?.(item.id,marked);
+  window.__setDoneId?.(item.id,marked);legacyDoneSnapshot=null;
   updateMemorizedButton();updateQueueStats();
  }
  function updateMemorizedButton(){const button=$("#learningMemorized");if(button)button.textContent="★ Memorized words · "+memorizedCount()}
+
+ function removeMemorizedRecord(record){
+  if(!record)return;
+  window.VocabMemorizedWords.unmark(record.itemId);
+  const legacy=String(record.legacyId||items().find(row=>canonicalItemId(row.id,null,row)===record.itemId)?.id||"");
+  if(legacy)window.__setDoneId?.(legacy,false);legacyDoneSnapshot=null;
+  selectedMemorized.delete(record.itemId);
+ }
  function renderMemorizedResults(){
   const target=$("#memorizedWordResults");if(!target)return;
-  const query=memorizedQuery.trim().toLocaleLowerCase();
-  const records=memorizedRecords().filter(record=>(term==="all"||Number(record.bk)===Number(term))&&(!query||[record.fa,record.en,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase().includes(query))).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
-  const byId=new Map(items().map(row=>[canonicalItemId(row.id,null,row),row]));
-  target.innerHTML=records.length?records.map(record=>{
+  const query=memorizedQuery.trim().toLocaleLowerCase(),all=memorizedRecords(),byId=new Map(items().map(row=>[canonicalItemId(row.id,null,row),row]));
+  const records=all.filter(record=>{const item=byId.get(record.itemId),text=[record.fa,record.en,item?.tr,item?.xf,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase();return (term==="all"||Number(record.bk)===Number(term))&&(!query||text.includes(query))}).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
+  const selectedVisible=records.filter(record=>selectedMemorized.has(record.itemId)).length;
+  const count=$("#memorizedWordCount");if(count)count.textContent=all.length+" memorized words";
+  target.innerHTML='<div class="memorized-list-toolbar"><label class="memorized-select-all"><input type="checkbox" id="memorizedSelectAll" '+(records.length&&selectedVisible===records.length?'checked':'')+' '+(!records.length?'disabled':'')+'> Select all shown</label><span class="mut" id="memorizedSelectionCount">'+selectedMemorized.size+' selected</span><button type="button" id="memorizedRemoveSelected" '+(!selectedMemorized.size?'disabled':'')+'>Remove selected</button><button type="button" class="danger" id="memorizedRemoveAll" '+(!all.length?'disabled':'')+'>Remove all from memorized</button></div><div class="memorized-list-scroll" role="region" aria-label="Memorized vocabulary list" tabindex="0">'+(records.length?records.map(record=>{
    const item=byId.get(record.itemId),fa=item?.fa||record.fa||"",en=item?.en||item?.sem?.enMeaning||record.en||"";
-   return '<article class="learning-mistake-entry memorized-word-entry"><div class="mut">TERM 0'+esc(item?.bk||record.bk||"?")+' · Chapter '+esc(item?.ch??record.ch??"?")+'</div><div class="fa" dir="rtl" lang="fa">'+esc(fa)+'</div><div dir="auto">'+esc(en)+'</div><div class="row"><button type="button" data-memorized-practice="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Practise</button><button type="button" data-memorized-card="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Vocabulary card</button><button type="button" data-memorized-remove="'+esc(record.itemId)+'">Remove</button></div></article>';
-  }).join(""):'<p class="mut">'+(memorizedRecords().length?"No memorized words match this search or term.":"You have not marked any words as memorized yet. Open a practice question and select “Mark memorized” to add it here.")+'</p>';
-  target.querySelectorAll("[data-memorized-practice]").forEach(button=>button.onclick=()=>{
-   const item=byId.get(button.dataset.memorizedPractice);if(!item)return;
-   term=String(item.bk);mode="imla";queueFilter="all";focusedLegacyId=String(item.id);showMemorized=false;makeQueue();render();
-  });
+   return '<article class="memorized-word-card memorized-word-entry"><div class="memorized-word-card-top"><label class="memorized-word-select"><input type="checkbox" data-memorized-select="'+esc(record.itemId)+'" '+(selectedMemorized.has(record.itemId)?'checked':'')+'><span class="mut">Select word</span></label><span class="mut">TERM 0'+esc(item?.bk||record.bk||"?")+' · Chapter '+esc(item?.ch??record.ch??"?")+'</span></div><div class="fa memorized-word-fa" dir="rtl" lang="fa">'+esc(fa)+'</div><div class="memorized-word-en" dir="auto">'+esc(en)+'</div>'+(item?.tr?'<div class="mut memorized-word-tr" dir="ltr">'+esc(item.tr)+'</div>':"")+'<div class="memorized-word-actions"><button type="button" data-memorized-practice="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Practise</button><button type="button" data-memorized-card="'+esc(record.itemId)+'" '+(!item?"disabled":"") +'>Vocabulary card</button><button type="button" data-memorized-remove="'+esc(record.itemId)+'">Remove</button></div></article>';
+  }).join(""):'<p class="mut memorized-empty">'+(all.length?"No memorized words match this search or term.":"You have not marked any words as memorized yet. Open a practice question and select “Mark memorized” to add it here.")+'</p>')+'</div>';
+  const refreshSelection=()=>{const count=selectedMemorized.size,shown=records.filter(record=>selectedMemorized.has(record.itemId)).length,label=$("#memorizedSelectionCount"),remove=$("#memorizedRemoveSelected"),allBox=$("#memorizedSelectAll");if(label)label.textContent=count+" selected";if(remove)remove.disabled=!count;if(allBox){allBox.checked=records.length>0&&shown===records.length;allBox.indeterminate=shown>0&&shown<records.length}};
+  target.querySelectorAll("[data-memorized-select]").forEach(box=>box.onchange=()=>{if(box.checked)selectedMemorized.add(box.dataset.memorizedSelect);else selectedMemorized.delete(box.dataset.memorizedSelect);refreshSelection()});
+  $("#memorizedSelectAll").onchange=e=>{for(const record of records){if(e.target.checked)selectedMemorized.add(record.itemId);else selectedMemorized.delete(record.itemId)}renderMemorizedResults()};
+  $("#memorizedRemoveSelected").onclick=()=>{if(!selectedMemorized.size)return;const chosen=all.filter(record=>selectedMemorized.has(record.itemId));if(!window.confirm("Remove "+chosen.length+" selected word(s) from your memorized list? Your vocabulary and practice history will remain."))return;chosen.forEach(removeMemorizedRecord);renderMemorizedResults();updateMemorizedButton()};
+  $("#memorizedRemoveAll").onclick=()=>{if(!all.length)return;if(!window.confirm("Remove all "+all.length+" word(s) from memorized? This only clears the memorized/bookmark flags; vocabulary and practice history will remain."))return;all.forEach(removeMemorizedRecord);selectedMemorized.clear();renderMemorizedResults();updateMemorizedButton()};
+  target.querySelectorAll("[data-memorized-practice]").forEach(button=>button.onclick=()=>{const item=byId.get(button.dataset.memorizedPractice);if(!item)return;term=String(item.bk);mode="imla";queueFilter="all";difficultyFilter="all";spellingFilter="all";memorizedFilter="all";focusedLegacyId=String(item.id);showMemorized=false;makeQueue();render()});
   target.querySelectorAll("[data-memorized-card]").forEach(button=>button.onclick=()=>{const item=byId.get(button.dataset.memorizedCard);if(item)window.openSharedVocabularyCard?.(item.id,button,item)});
-  target.querySelectorAll("[data-memorized-remove]").forEach(button=>button.onclick=()=>{const record=memorizedRecords().find(item=>item.itemId===button.dataset.memorizedRemove);window.VocabMemorizedWords.unmark(button.dataset.memorizedRemove);if(record?.legacyId)window.__setDoneId?.(record.legacyId,false);renderMemorizedResults();updateMemorizedButton()});
+  target.querySelectorAll("[data-memorized-remove]").forEach(button=>button.onclick=()=>{const record=all.find(item=>item.itemId===button.dataset.memorizedRemove);removeMemorizedRecord(record);renderMemorizedResults();updateMemorizedButton()});
  }
  function renderMemorizedList(){
   const root=$("#learningExercise");if(!root)return;
-  root.innerHTML='<div class="panel learning-notebook memorized-words-list"><div class="row"><div><h3>Memorized words · واژه‌های حفظ‌شده</h3><p class="mut">Your personal list, saved on this device and shared across all three terms.</p></div><button type="button" id="closeMemorizedWords">Back to practice</button></div><label for="memorizedWordSearch">Search Persian or English</label><input id="memorizedWordSearch" type="search" dir="auto" placeholder="Search your memorized words…"><div class="mut" id="memorizedWordCount">'+memorizedCount()+' memorized words</div><div id="memorizedWordResults"></div></div>';
+  root.innerHTML='<div class="panel learning-notebook memorized-words-list"><div class="memorized-list-heading"><div><h3>Memorized words · واژه‌های حفظ‌شده</h3><p class="mut">Your personal list, saved on this device and shared across all three terms. Removing a word does not delete vocabulary or practice history.</p></div><button type="button" id="closeMemorizedWords">Back to practice</button></div><div class="memorized-search-row"><label for="memorizedWordSearch">Search Persian, transliteration or English</label><input id="memorizedWordSearch" type="search" dir="auto" placeholder="Search your memorized words…"><div class="mut" id="memorizedWordCount">'+memorizedCount()+' memorized words</div></div><div id="memorizedWordResults"></div></div>';
   const input=$("#memorizedWordSearch");input.value=memorizedQuery;input.oninput=()=>{memorizedQuery=input.value;renderMemorizedResults()};
   $("#closeMemorizedWords").onclick=()=>{showMemorized=false;exercise()};renderMemorizedResults();
  }
@@ -178,7 +205,7 @@
  function record(result){
   const rows=read();
   rows.push({itemId:canonicalItemId(current.id,null,current),legacyId:current.id,modeId:progressModeId(),occurredAt:new Date().toISOString(),correct:result.correct,response:result.response,errorTypes:result.errorTypes||[],errorPositions:result.errorPositions||[],errorDetails:result.errorDetails||[],hintsUsed:hints,elapsedMs:Math.max(0,Date.now()-started),promptVersion:prompt.version||1});
-  write(rows);buildReviewMap();updateQueueStats();
+  write(rows);difficultySnapshot=null;buildReviewMap();updateQueueStats();
  }
  function updateQueueStats(){
   reviewCounts={new:0,due:0,weak:0};
@@ -197,7 +224,7 @@
  }
  function shell(){
   const s=stats(),m=identitySnapshot?.stats||{indexedItems:0,ambiguousAliases:0},mistakes=s.mistakes,memorized=memorizedCount(),patterns=s.spellingPatterns.length?" · Common spelling errors: "+s.spellingPatterns.map(([k,v])=>k+" ("+v+")").join(", "):"";
-  return '<section class="writing-wrap learning-school"><div class="eyebrow">VOCAB EXPANDER · LEARNING SCHOOL</div><div class="row"><button type="button" data-learning-back>← Back to library</button></div><h2>تمرین و یادگیری · Practice & Remember</h2><p>Choose a learning method. Practise words and phrases across all three terms, then revisit weak and due items.</p><div class="panel"><div class="row"><label for="learningTerm">Term</label><select id="learningTerm"><option value="all">All terms</option><option value="1">Term 01</option><option value="2">Term 02</option><option value="3">Term 03</option></select><button type="button" data-mode="imla" class="'+(mode==="imla"?"pri":"")+'">املاء · Imla</button><button type="button" data-mode="imla-school" class="'+(mode==="imla-school"?"pri":"")+'">Spelling School · املا</button><button type="button" data-mode="skip-gram" class="'+(mode==="skip-gram"?"pri":"")+'">Skip-gram</button><button type="button" data-mode="letter-sequence" class="'+(mode==="letter-sequence"?"pri":"")+'">Letter sequence · ترتیب حروف</button><button type="button" data-mode="meaning-recall" class="'+(mode==="meaning-recall"?"pri":"")+'">معنی‌یابی · Meaning recall</button><button type="button" data-mode="reverse-meaning" class="'+(mode==="reverse-meaning"?"pri":"")+'">Meaning → Persian · از معنی به واژه</button><button type="button" id="learningDictation" class="'+(mode==="dictation"?"pri":"")+'">🎧 Notebook dictation · املای شنیداری</button></div><div class="row imla-filter-controls" id="imlaFilterControls" style="'+(mode==="imla-school"?"display:flex":"display:none")+'" role="group" aria-label="Spelling practice filter"><span class="imla-filter-label">Prioritise:</span><button type="button" data-imla-filter="sound" aria-pressed="'+(window.VocabImlaSchool.getFilter()==="sound"?"true":"false")+'" class="'+(window.VocabImlaSchool.getFilter()==="sound"?"pri":"")+'">Same sound</button><button type="button" data-imla-filter="visual" aria-pressed="'+(window.VocabImlaSchool.getFilter()==="visual"?"true":"false")+'" class="'+(window.VocabImlaSchool.getFilter()==="visual"?"pri":"")+'">Similar appearance</button><button type="button" data-imla-filter="both" aria-pressed="'+(window.VocabImlaSchool.getFilter()==="both"?"true":"false")+'" class="'+(window.VocabImlaSchool.getFilter()==="both"?"pri":"")+'">Both</button><small class="mut">'+(window.VocabImlaSchool.getFilter()==="sound"?"Sound-based families first; exact homophones are separated from dialect-sensitive near-sounds.":window.VocabImlaSchool.getFilter()==="visual"?"Practise visually confusable letter shapes and dot patterns.":"Sound-based families are prioritised before visual families.")+'</small></div><div class="row" id="learningMeaningControls" style="'+(["meaning-recall","reverse-meaning"].includes(mode)?"display:flex":"display:none")+'"><label for="learningMeaningLanguage">Meaning language</label><select id="learningMeaningLanguage"><option value="en">English</option><option value="ar">العربية · Arabic</option></select></div><div class="row learning-tools"><label for="learningQueue">Practice queue</label><select id="learningQueue"><option value="all">All eligible items</option><option value="new">New · '+reviewCounts.new+'</option><option value="due">Due · '+reviewCounts.due+'</option><option value="weak">Needs review · '+reviewCounts.weak+'</option></select><button type="button" id="learningNotebook">Mistake notebook · '+mistakes+'</button><button type="button" id="learningMemorized">★ Memorized words · '+memorized+'</button></div><div class="mut">'+s.attempts+' attempts · '+s.correct+' correct · '+s.items+' distinct items · '+m.indexedItems+' identities indexed · '+m.ambiguousAliases+' ambiguous aliases blocked'+esc(patterns)+'</div></div>'+summaryCards()+'<div id="learningExercise"></div></section>';
+  return '<section class="writing-wrap learning-school"><style>.learning-school .learning-mode-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}.learning-school .learning-filterbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem;margin:1rem 0;align-items:end}.learning-school .learning-filterbar label{display:flex;flex-direction:column;gap:.3rem;min-width:0;font-size:.88rem;font-weight:600}.learning-school .learning-filterbar select{width:100%;min-width:0}.learning-school .memorized-list-heading,.learning-school .memorized-list-toolbar,.learning-school .memorized-word-card-top,.learning-school .memorized-word-actions{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}.learning-school .memorized-list-heading{position:sticky;top:0;z-index:3;background:var(--panel,#fff);padding:.6rem 0}.learning-school .memorized-search-row{display:grid;grid-template-columns:1fr minmax(9rem,auto);gap:.35rem .8rem;align-items:center;position:sticky;top:4.5rem;z-index:2;background:var(--panel,#fff);padding:.6rem 0}.learning-school .memorized-search-row label{grid-column:1/-1}.learning-school .memorized-search-row input{min-width:0;width:100%}.learning-school .memorized-list-toolbar{position:sticky;top:8.5rem;z-index:2;padding:.65rem;background:var(--panel,#fff);border:1px solid var(--border,#ddd);border-radius:12px;margin:.5rem 0}.learning-school .memorized-list-scroll{max-height:min(62vh,680px);overflow:auto;overscroll-behavior:contain;padding:.25rem .25rem .75rem}.learning-school .memorized-word-card{border:1px solid var(--border,#ddd);border-radius:14px;padding:.9rem;margin:.65rem 0;background:var(--card,#fff);box-shadow:0 1px 3px #0000000a}.learning-school .memorized-word-fa{font-size:1.55rem;font-weight:650;margin:.6rem 0 .25rem}.learning-school .memorized-word-actions{justify-content:flex-start;margin-top:.7rem}.learning-school .memorized-word-select{display:flex;align-items:center;gap:.35rem}.learning-school .memorized-list-toolbar .danger{border-color:#b44;color:#a22}.learning-school .memorized-list-toolbar button:disabled{opacity:.45;cursor:not-allowed}@media(max-width:700px){.learning-school .learning-filterbar{grid-template-columns:repeat(2,minmax(0,1fr))}.learning-school .memorized-search-row{top:5.5rem;grid-template-columns:1fr}.learning-school .memorized-list-toolbar{top:10rem;justify-content:flex-start}.learning-school .memorized-list-scroll{max-height:58vh}.learning-school .memorized-list-heading{align-items:flex-start}.learning-school .memorized-word-actions button{flex:1 1 auto}}</style><div class="eyebrow">VOCAB EXPANDER · LEARNING SCHOOL</div><div class="row"><button type="button" data-learning-back>← Back to library</button></div><h2>تمرین و یادگیری · Practice & Remember</h2><p>Choose a learning method. Practise words and phrases across all three terms, then revisit weak and due items.</p><div class="panel"><div class="learning-mode-row"><button type="button" data-mode="imla" class="'+(mode==="imla"?"pri":"")+'">املاء · Imla</button><button type="button" data-mode="imla-school" class="'+(mode==="imla-school"?"pri":"")+'">Spelling School · املا</button><button type="button" data-mode="skip-gram" class="'+(mode==="skip-gram"?"pri":"")+'">Skip-gram</button><button type="button" data-mode="letter-sequence" class="'+(mode==="letter-sequence"?"pri":"")+'">Letter sequence · ترتیب حروف</button><button type="button" data-mode="meaning-recall" class="'+(mode==="meaning-recall"?"pri":"")+'">معنی‌یابی · Meaning recall</button><button type="button" data-mode="reverse-meaning" class="'+(mode==="reverse-meaning"?"pri":"")+'">Meaning → Persian · از معنی به واژه</button><button type="button" id="learningDictation" class="'+(mode==="dictation"?"pri":"")+'">🎧 Notebook dictation · املای شنیداری</button></div><div class="learning-filterbar" role="group" aria-label="Practice filters"><label>Term<select id="learningTerm"><option value="all">All terms</option><option value="1">Term 01</option><option value="2">Term 02</option><option value="3">Term 03</option></select></label><label>Difficulty<select id="learningDifficulty"><option value="all">All levels</option><option value="easy">Easy</option><option value="medium">Medium / unassessed</option><option value="hard">Hard</option></select></label><label>Spelling focus<select id="learningSpelling"><option value="all">All spelling</option><option value="sound">Same-sound families</option><option value="visual">Similar-looking letters</option></select></label><label>Memorized<select id="learningMemorizedFilter"><option value="all">All words</option><option value="hide">Hide memorized</option><option value="only">Memorized only</option></select></label></div><div class="row imla-filter-controls" id="imlaFilterControls" style="'+(mode==="imla-school"?"display:flex":"display:none")+'" role="group" aria-label="Spelling practice filter"><span class="imla-filter-label">Prioritise:</span><button type="button" data-imla-filter="sound" aria-pressed="'+(window.VocabImlaSchool.getFilter()==="sound"?"true":"false")+'" class="'+(window.VocabImlaSchool.getFilter()==="sound"?"pri":"")+'">Same sound</button><button type="button" data-imla-filter="visual" aria-pressed="'+(window.VocabImlaSchool.getFilter()==="visual"?"true":"false")+'" class="'+(window.VocabImlaSchool.getFilter()==="visual"?"pri":"")+'">Similar appearance</button><button type="button" data-imla-filter="both" aria-pressed="'+(window.VocabImlaSchool.getFilter()==="both"?"true":"false")+'" class="'+(window.VocabImlaSchool.getFilter()==="both"?"pri":"")+'">Both</button><small class="mut">'+(window.VocabImlaSchool.getFilter()==="sound"?"Sound-based families first; exact homophones are separated from dialect-sensitive near-sounds.":window.VocabImlaSchool.getFilter()==="visual"?"Practise visually confusable letter shapes and dot patterns.":"Sound-based families are prioritised before visual families.")+'</small></div><div class="row" id="learningMeaningControls" style="'+(["meaning-recall","reverse-meaning"].includes(mode)?"display:flex":"display:none")+'"><label for="learningMeaningLanguage">Meaning language</label><select id="learningMeaningLanguage"><option value="en">English</option><option value="ar">العربية · Arabic</option></select></div><div class="row learning-tools"><label for="learningQueue">Practice queue</label><select id="learningQueue"><option value="all">All eligible items</option><option value="new">New · '+reviewCounts.new+'</option><option value="due">Due · '+reviewCounts.due+'</option><option value="weak">Needs review · '+reviewCounts.weak+'</option></select><button type="button" id="learningNotebook">Mistake notebook · '+mistakes+'</button><button type="button" id="learningMemorized">★ Memorized words · '+memorized+'</button></div><div class="mut">'+s.attempts+' attempts · '+s.correct+' correct · '+s.items+' distinct items · '+m.indexedItems+' identities indexed · '+m.ambiguousAliases+' ambiguous aliases blocked'+esc(patterns)+'</div></div>'+summaryCards()+'<div id="learningExercise"></div></section>';
  }
  function renderNotebook(){
   const root=$("#learningExercise"),rows=notebookRows();
@@ -308,7 +335,7 @@
  }
  function startDictation(){
   buildIdentity();
-  const rows=window.VocabLearningManifest.selectPracticeRows(items(),identitySnapshot?.aliasIndex,term);
+  const rows=window.VocabLearningManifest.selectPracticeRows(items(),identitySnapshot?.aliasIndex,term).filter(matchesGlobalFilters);
   const selected=window.VocabDictation.select(rows,dictationLength);
   if(!selected.length){const root=$("#learningExercise");if(root)root.innerHTML='<div class="panel" role="alert">No eligible words with the target sound families were found in this selection.</div>';return}
   dictationSession=selected;dictationIndex=0;dictationMarks={};renderDictation();dictationSpeak();
@@ -342,9 +369,9 @@
  function render(){
   const root=$("#v");root.innerHTML=shell();
   const back=$("[data-learning-back]");if(back)back.onclick=()=>{window.speechSynthesis?.cancel?.();dictationSession=null;location.hash="#/"};
-  $("#learningTerm").value=term;$("#learningQueue").value=queueFilter;
+  $("#learningTerm").value=term;$("#learningQueue").value=queueFilter;$("#learningDifficulty").value=difficultyFilter;$("#learningSpelling").value=spellingFilter;$("#learningMemorizedFilter").value=memorizedFilter;
   const languageSelect=$("#learningMeaningLanguage");if(languageSelect){languageSelect.value=meaningLanguage;languageSelect.onchange=e=>{meaningLanguage=e.target.value;focusedLegacyId=null;makeQueue();render()}}
-  $("#learningTerm").onchange=e=>{term=e.target.value;focusedLegacyId=null;if(mode==="dictation"){dictationSession=null;window.speechSynthesis?.cancel?.()}makeQueue();render()};
+  const applyGlobalFilters=()=>{focusedLegacyId=null;if(mode==="dictation"){dictationSession=null;window.speechSynthesis?.cancel?.()}makeQueue();render()};$("#learningTerm").onchange=e=>{term=e.target.value;applyGlobalFilters()};$("#learningDifficulty").onchange=e=>{difficultyFilter=e.target.value;applyGlobalFilters()};$("#learningSpelling").onchange=e=>{spellingFilter=e.target.value;applyGlobalFilters()};$("#learningMemorizedFilter").onchange=e=>{memorizedFilter=e.target.value;applyGlobalFilters()};
   $("#learningQueue").onchange=e=>{queueFilter=e.target.value;focusedLegacyId=null;showMistakes=false;makeQueue();render()};
   root.querySelectorAll("[data-mode]").forEach(b=>b.onclick=async()=>{
    const nextMode=b.dataset.mode;
