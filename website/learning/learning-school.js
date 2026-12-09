@@ -104,7 +104,7 @@
  // Vocabulary JSON deliberately stays compact. Learning attributes are derived
  // from canonical spelling and learner history so old and custom rows are covered.
  function spellingAttributes(item){
-  const word=String(item?.fa||"").normalize("NFC"),groups=window.VocabImlaSchool?.groups||[];
+  const word=String(item?.fa||"").normalize("NFKC").replace(/[يى]/g,"ی").replace(/ك/g,"ک").replace(/[\\u064b-\\u065f\\u0670\\u0640]/g,""),groups=window.VocabImlaSchool?.groups||[];
   const matched=groups.filter(group=>(group.letters||[]).some(letter=>word.includes(letter)));
   return {
    soundFamilies:matched.filter(group=>group.kind==="same-sound"||group.kind==="near-sound").map(group=>group.id),
