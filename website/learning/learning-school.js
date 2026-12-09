@@ -182,7 +182,9 @@
   // have changed persian_done_v1 since the last Learning School render.
   legacyDoneSnapshot=null;
   const query=memorizedQuery.trim().toLocaleLowerCase(),all=memorizedRecords(),byId=new Map(items().map(row=>[canonicalItemId(row.id,null,row),row]));
-  // The memorized library is global across terms; the active practice-term\n  // filter must never hide a saved word from this dedicated page.\n  const records=all.filter(record=>{const item=byId.get(record.itemId),text=[record.fa,record.en,item?.tr,item?.xf,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase();return !query||text.includes(query)}).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
+  // The memorized library is global across terms; the active practice-term
+  // filter must never hide a saved word from this dedicated page.
+  const records=all.filter(record=>{const item=byId.get(record.itemId),text=[record.fa,record.en,item?.tr,item?.xf,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase();return !query||text.includes(query)}).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
   const selectedVisible=records.filter(record=>selectedMemorized.has(record.itemId)).length;
   window.__memorizedListDiagnostics={query,allCount:all.length,filteredCount:records.length,itemCount:byId.size,firstRecord:all[0]||null,firstResolved:all[0]?!!byId.get(all[0].itemId):false};
   const count=$("#memorizedWordCount");if(count)count.textContent=records.length+" shown · "+all.length+" saved";
