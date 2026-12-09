@@ -549,13 +549,19 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Explicit memorized status did not persist for the current canonical item: '+JSON.stringify(memorizedSeed));
     }
     await page.locator('#learningMemorized').click();
-    await page.waitForSelector('#memorizedWordResults [data-memorized-practice]');
+    await page.waitForSelector('#memorizedWordResults',{timeout:30000});
     const memorizedList = await page.evaluate(() => ({
+      hash:location.hash,
       title:document.querySelector('.memorized-words-list h3')?.textContent||'',
       count:document.querySelectorAll('#memorizedWordResults .memorized-word-entry').length,
+      actions:document.querySelectorAll('#memorizedWordResults [data-memorized-practice]').length,
       word:document.querySelector('#memorizedWordResults .fa')?.textContent||'',
-      search:!!document.querySelector('#memorizedWordSearch')
+      search:!!document.querySelector('#memorizedWordSearch'),
+      stored:JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length,
+      module:typeof window.openMemorizedWordsPage,
+      body:(document.body?.innerText||'').slice(0,600)
     }));
+    if(memorizedList.actions!==1)throw new Error('Memorized route did not render the saved record: '+JSON.stringify(memorizedList));
     if(!memorizedList.title.includes('Memorized words')||memorizedList.count!==1||!memorizedList.word||!memorizedList.search) {
       throw new Error('Memorized words list did not show the saved word and search: '+JSON.stringify(memorizedList));
     }
