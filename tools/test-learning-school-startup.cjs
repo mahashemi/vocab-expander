@@ -519,10 +519,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.waitForSelector('.dictation-answer');
     const answerSheet = await page.evaluate(() => ({
       count: document.querySelectorAll('.dictation-answer').length,
+      flashcardActions: document.querySelectorAll('.dictation-answer [data-dictation-card]').length,
       hasPersianWords: [...document.querySelectorAll('.dictation-answer .fa')].every(node => !!node.textContent.trim()),
       selfAssessmentExplained: document.querySelector('#learningExercise')?.textContent.includes('not machine-graded')
     }));
-    if (answerSheet.count !== 10 || !answerSheet.hasPersianWords || !answerSheet.selfAssessmentExplained) {
+    if (answerSheet.count !== 10 || answerSheet.flashcardActions !== answerSheet.count || !answerSheet.hasPersianWords || !answerSheet.selfAssessmentExplained) {
       throw new Error('Dictation answer sheet is incomplete or misleading: ' + JSON.stringify(answerSheet));
     }
     const firstDictationWord = await page.locator(".dictation-answer").first().locator(".fa").textContent();
