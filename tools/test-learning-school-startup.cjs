@@ -549,11 +549,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Explicit memorized status did not persist for the current canonical item: '+JSON.stringify(memorizedSeed));
     }
     await page.locator('#learningMemorized').click();
-    await page.waitForFunction(()=>location.hash==='#/memorized',{timeout:30000});
-    await page.waitForSelector('#memorizedWordResults',{state:'attached',timeout:30000});
+    await page.waitForTimeout(500);
     const memorizedList = await page.evaluate(() => {
       const result=document.querySelector('#memorizedWordResults');
       const panel=result?.closest('.memorized-words-list');
+      const button=document.querySelector('#learningMemorized');
       return ({
         hash:location.hash,
         title:document.querySelector('.memorized-words-list h3')?.textContent||'',
@@ -564,12 +564,15 @@ async function waitFor(page, expression, label, timeout = 60000) {
         stored:JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length,
         openMemorizedType:typeof window.openMemorizedWordsPage,
         learningSchoolType:typeof window.learningSchool,
+        buttonHandler:button?.onclick?.toString?.().slice(0,250)||null,
         panelDisplay:panel?getComputedStyle(panel).display:null,
         resultDisplay:result?getComputedStyle(result).display:null,
         routeBoot:document.documentElement.classList.contains('route-boot'),
         body:(document.body?.innerText||'').slice(0,700)
       });
     });
+    if(memorizedList.hash!=='#/memorized')throw new Error('Memorized button did not retain its dedicated route: '+JSON.stringify(memorizedList));
+    await page.waitForSelector('#memorizedWordResults',{state:'attached',timeout:30000});
     if(memorizedList.actions!==1)throw new Error('Memorized route did not render the saved record: '+JSON.stringify(memorizedList));
     if(!memorizedList.title.includes('Memorized words')||memorizedList.count!==1||!memorizedList.word||!memorizedList.search) {
       throw new Error('Memorized words list did not show the saved word and search: '+JSON.stringify(memorizedList));
