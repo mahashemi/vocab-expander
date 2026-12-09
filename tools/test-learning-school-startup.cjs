@@ -560,15 +560,16 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Memorized words list did not show the saved word and search: '+JSON.stringify(memorizedList));
     }
     await page.reload({waitUntil:'load',timeout:120000});
-    await page.waitForSelector('.learning-question #learningAnswer',{timeout:90000});
-    await page.locator('#learningMemorized').click();
-    await page.waitForSelector('#memorizedWordResults [data-memorized-practice]');
-    const afterReload=await page.locator('#memorizedWordResults .memorized-word-entry').count();
+    // A refresh on the dedicated route must restore the memorized library, not
+    // silently redirect to a Learning School exercise.
+    await page.waitForSelector('#memorizedWordResults [data-memorized-practice]',{timeout:90000});
+    const afterReload=await page.locator('#memorizedWordResults [data-memorized-practice]').count();
     if(afterReload!==1)throw new Error('Memorized words collection did not survive a page reload: '+afterReload);
     await page.locator('#memorizedWordSearch').fill(memorizedSeed.record.fa);
     await page.waitForFunction(value=>document.querySelector('#memorizedWordResults')?.textContent.includes(value),memorizedSeed.record.fa);
     await page.locator('[data-memorized-practice]').click();
-    await page.waitForSelector('.learning-question #learningAnswer');
+    await page.waitForFunction(()=>location.hash==='#/learning',{timeout:30000});
+    await page.waitForSelector('.learning-question #learningAnswer',{timeout:90000});
     const practicedIdentity=await page.locator('.learning-question').getAttribute('data-current-canonical-id');
     if(practicedIdentity!==memorizedSeed.identity)throw new Error('Practise from memorized list did not open the exact saved word');
     await page.locator('#learningMemorized').click();
