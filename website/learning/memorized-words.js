@@ -27,8 +27,9 @@
    const next={...(prior||{}),...record,itemId:record.itemId,markedAt:prior?.markedAt||now,groupName,groupStartedAt:prior?.groupStartedAt||record.groupStartedAt||(!prior?session?.startedAt:"")||""};
    const filtered=rows.filter(row=>row.itemId!==record.itemId);filtered.push(next);return write(filtered);
   }
-  function assignGroup(itemId,groupName){
-   const rows=read(),row=rows.find(value=>value.itemId===String(itemId));if(!row)return false;
+  function assignGroup(itemId,groupName,metadata){
+   const rows=read();let row=rows.find(value=>value.itemId===String(itemId));
+   if(!row){if(!metadata)return false;row={...metadata,itemId:String(itemId),markedAt:""};rows.push(row)}
    row.groupName=String(groupName||"").trim().replace(/\s+/g," ").slice(0,80);row.groupAssignedAt=new Date().toISOString();return write(rows);
   }
   function renameGroup(oldName,newName){
