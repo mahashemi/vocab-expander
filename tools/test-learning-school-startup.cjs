@@ -592,24 +592,13 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.locator('#viewMemorized').click();
     await page.waitForFunction(()=>location.hash==='#/memorized',{timeout:30000});
     await page.waitForSelector('#memorizedWordResults',{timeout:30000});
-    const flashcardList = await page.evaluate(() => {
-      const legacyIds=window.__getDoneIds?.()||[];
-      return ({
+    const flashcardList = await page.evaluate(() => ({
       count:document.querySelectorAll('#memorizedWordResults [data-memorized-card]').length,
       word:document.querySelector('#memorizedWordResults .memorized-word-fa')?.textContent||'',
-      title:document.querySelector('.memorized-words-list h3')?.textContent||'',
-      legacyIds:window.__getDoneIds?.()||[],
-      savedLegacy:JSON.parse(localStorage.getItem('persian_done_v1')||'[]'),
-      sharedRecords:window.VocabMemorizedWords?.list?.().length||0,
-      sourceRows:window.__getAllVocabRows?.().length||0,
-      sourceMatch:(window.__getAllVocabRows?.()||[]).filter(row=>legacyIds.includes(String(row.id))).map(row=>({id:row.id,fa:row.fa,bk:row.bk,ch:row.ch})),
-      coreMatch:(window.LEARNING_SCHOOL_DATA?.rows||[]).filter(row=>legacyIds.includes(String(row.id))).map(row=>({id:row.id,fa:row.fa,bk:row.bk,ch:row.ch})),
-      aliasResult:window.VocabLearningIdentity?.resolveLegacyId?.(window.LEARNING_SCHOOL_DATA?.aliasIndex,legacyIds[0])||null,
-      aliasKeys:legacyIds[0]&&window.LEARNING_SCHOOL_DATA?.aliasIndex?.aliases?.[legacyIds[0]]||null,
-      hash:location.hash
-      });
-    });
-    if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.title.includes('Memorized words')) {
+      term:document.querySelector('#memorizedWordResults .memorized-word-card-top')?.textContent||'',
+      title:document.querySelector('.memorized-words-list h3')?.textContent||''
+    }));
+    if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.term.includes('TERM 03')||!flashcardList.title.includes('Memorized words')) {
       throw new Error('Flashcards did not open the shared memorized words list: '+JSON.stringify(flashcardList));
     }
     const learningRoute=new URL(base.toString());learningRoute.searchParams.set('memorized-sync-test','1');
