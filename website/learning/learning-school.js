@@ -4,7 +4,7 @@
  const $=s=>document.querySelector(s),esc=s=>{const d=document.createElement("div");d.textContent=s??"";return d.innerHTML.replace(/"/g,"&quot;")};
  const read=()=>{try{const x=JSON.parse(localStorage.getItem(STORE)||"[]");return Array.isArray(x)?x:[]}catch(_){return[]}};
  const write=x=>{try{localStorage.setItem(STORE,JSON.stringify(x.slice(-MAX_EVENTS)))}catch(_){}};
- let rowSnapshot=null,canonicalItemIds=new Set(),reviewMapBuilt=false;
+ let rowSnapshot=null,canonicalItemIds=new Set(),reviewMapBuilt=false,difficultySnapshot=null,legacyDoneSnapshot=null;
  const items=()=>rowSnapshot||(rowSnapshot=(()=>{
   const rows=Array.isArray(window.LEARNING_SCHOOL_DATA?.rows)?window.LEARNING_SCHOOL_DATA.rows.slice():(typeof window.__getAllVocabRows==="function"?window.__getAllVocabRows():[]);
   const custom=typeof window.__getCustomVocabRows==="function"?window.__getCustomVocabRows():[];
@@ -94,14 +94,10 @@
   element.dataset.status=result.status;
  }
  function itemDifficulty(item){
-  const id=canonicalItemId(item.id,null,item),events=history().filter(event=>event.itemId===id);
-  if(events.length<2)return "medium";
-  const accuracy=events.filter(event=>event.correct).length/events.length;
-  const errorEvents=events.filter(event=>!event.correct||(event.errorTypes||[]).length>0).length;
-  if(events.length>=3&&accuracy>=.85&&errorEvents===0)return "easy";
-  if(events.length>=2&&(accuracy<.6||errorEvents>=3))return "hard";
-  return "medium";
+  if(!difficultySnapshot){const grouped=new Map();for(const event of history()){if(!grouped.has(event.itemId))grouped.set(event.itemId,[]);grouped.get(event.itemId).push(event)}difficultySnapshot=new Map();for(const [id,events] of grouped){const accuracy=events.filter(event=>event.correct).length/events.length,errorEvents=events.filter(event=>!event.correct||(event.errorTypes||[]).length>0).length;const level=events.length>=3&&accuracy>=.85&&errorEvents===0?"easy":events.length>=2&&(accuracy<.6||errorEvents>=3)?"hard":"medium";difficultySnapshot.set(id,level)}}
+  return difficultySnapshot.get(canonicalItemId(item.id,null,item))||"medium";
  }
+ function legacyDoneIds(){if(!legacyDoneSnapshot)legacyDoneSnapshot=new Set((window.__getDoneIds?.()||[]).map(String));return legacyDoneSnapshot}
  const SOUND_FAMILIES=["سصث","زذضظ","تط","حه"];
  const VISUAL_FAMILIES=["بپتث","جچحخ","دذ","رڑزژ","سش","صض","طظ","عغ","کگ"];
  function hasFamily(text,families){const value=String(text||"").normalize("NFC");return families.some(group=>[...group].some(ch=>value.includes(ch)))}
@@ -131,7 +127,7 @@
  }
  function memorizedRecords(){
   const records=new Map(window.VocabMemorizedWords.list().map(record=>[record.itemId,record]));
-  const doneIds=new Set((window.__getDoneIds?.()||[]).map(String));
+  const doneIds=legacyDoneIds();
   for(const item of items()){
    if(!doneIds.has(String(item.id)))continue;
    const itemId=canonicalItemId(item.id,null,item);
@@ -140,13 +136,13 @@
   return [...records.values()];
  }
  function memorizedCount(){return memorizedRecords().length}
- function isMemorized(item){return !!item&&(window.VocabMemorizedWords.has(canonicalItemId(item.id,null,item))||(window.__getDoneIds?.()||[]).map(String).includes(String(item.id)))}
+ function isMemorized(item){return !!item&&(window.VocabMemorizedWords.has(canonicalItemId(item.id,null,item))||legacyDoneIds().has(String(item.id)))}
  function setMemorized(item,marked){
   if(!item)return;
   const itemId=canonicalItemId(item.id,null,item);
   if(marked)window.VocabMemorizedWords.mark({itemId,legacyId:String(item.id),fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0});
   else window.VocabMemorizedWords.unmark(itemId);
-  window.__setDoneId?.(item.id,marked);
+  window.__setDoneId?.(item.id,marked);legacyDoneSnapshot=null;
   updateMemorizedButton();updateQueueStats();
  }
  function updateMemorizedButton(){const button=$("#learningMemorized");if(button)button.textContent="★ Memorized words · "+memorizedCount()}
@@ -155,7 +151,7 @@
   if(!record)return;
   window.VocabMemorizedWords.unmark(record.itemId);
   const legacy=String(record.legacyId||items().find(row=>canonicalItemId(row.id,null,row)===record.itemId)?.id||"");
-  if(legacy)window.__setDoneId?.(legacy,false);
+  if(legacy)window.__setDoneId?.(legacy,false);legacyDoneSnapshot=null;
   selectedMemorized.delete(record.itemId);
  }
  function renderMemorizedResults(){
@@ -209,7 +205,7 @@
  function record(result){
   const rows=read();
   rows.push({itemId:canonicalItemId(current.id,null,current),legacyId:current.id,modeId:progressModeId(),occurredAt:new Date().toISOString(),correct:result.correct,response:result.response,errorTypes:result.errorTypes||[],errorPositions:result.errorPositions||[],errorDetails:result.errorDetails||[],hintsUsed:hints,elapsedMs:Math.max(0,Date.now()-started),promptVersion:prompt.version||1});
-  write(rows);buildReviewMap();updateQueueStats();
+  write(rows);difficultySnapshot=null;buildReviewMap();updateQueueStats();
  }
  function updateQueueStats(){
   reviewCounts={new:0,due:0,weak:0};
