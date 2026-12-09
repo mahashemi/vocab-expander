@@ -700,7 +700,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.locator('#learningTerm').selectOption('all');
     const difficultySeeds = await page.evaluate(() => {
       const rows=(window.LEARNING_SCHOOL_DATA?.rows||[]).filter(row=>window.VocabImla?.eligible?.(row,{}));
-      const easy=rows[0],hard=rows.find(row=>row.id!==easy?.id);
+      const easy=rows[0],easyId=easy?window.VocabLearningManifest.identityForRow(easy):'',hard=rows.find(row=>row.id!==easy?.id&&window.VocabLearningManifest.identityForRow(row)!==easyId);
       if(!easy||!hard)throw new Error('Need two Imla-eligible rows to exercise difficulty filters');
       const now=Date.now(),events=[];
       for(let i=0;i<3;i++)events.push({itemId:window.VocabLearningManifest.identityForRow(easy),legacyId:easy.id,modeId:'imla',occurredAt:new Date(now-(3-i)*86400000).toISOString(),correct:true,errorTypes:[],hintsUsed:0});
