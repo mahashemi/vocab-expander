@@ -562,9 +562,18 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.reload({waitUntil:'load',timeout:120000});
     // A refresh on the dedicated route must restore the memorized library, not
     // silently redirect to a Learning School exercise.
-    await page.waitForSelector('#memorizedWordResults [data-memorized-practice]',{timeout:90000});
-    const afterReload=await page.locator('#memorizedWordResults [data-memorized-practice]').count();
-    if(afterReload!==1)throw new Error('Memorized words collection did not survive a page reload: '+afterReload);
+    await page.waitForSelector('#memorizedWordResults',{timeout:90000});
+    const afterReloadState=await page.evaluate(()=>({
+      hash:location.hash,
+      title:document.querySelector('.memorized-words-list h3')?.textContent||'',
+      actions:document.querySelectorAll('#memorizedWordResults [data-memorized-practice]').length,
+      stored:JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length,
+      schoolModule:typeof window.learningSchool,
+      memorizedRoute:typeof window.openMemorizedWordsPage,
+      body:(document.body?.innerText||'').slice(0,700)
+    }));
+    const afterReload=afterReloadState.actions;
+    if(afterReload!==1)throw new Error('Memorized words collection did not survive a page reload: '+JSON.stringify(afterReloadState));
     await page.locator('#memorizedWordSearch').fill(memorizedSeed.record.fa);
     await page.waitForFunction(value=>document.querySelector('#memorizedWordResults')?.textContent.includes(value),memorizedSeed.record.fa);
     await page.locator('[data-memorized-practice]').click();
