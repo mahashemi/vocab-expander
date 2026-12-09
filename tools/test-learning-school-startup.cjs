@@ -592,7 +592,9 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.locator('#viewMemorized').click();
     await page.waitForFunction(()=>location.hash==='#/memorized',{timeout:30000});
     await page.waitForSelector('#memorizedWordResults',{timeout:30000});
-    const flashcardList = await page.evaluate(() => ({
+    const flashcardList = await page.evaluate(() => {
+      const legacyIds=window.__getDoneIds?.()||[];
+      return ({
       count:document.querySelectorAll('#memorizedWordResults [data-memorized-card]').length,
       word:document.querySelector('#memorizedWordResults .memorized-word-fa')?.textContent||'',
       title:document.querySelector('.memorized-words-list h3')?.textContent||'',
@@ -605,7 +607,8 @@ async function waitFor(page, expression, label, timeout = 60000) {
       aliasResult:window.VocabLearningIdentity?.resolveLegacyId?.(window.LEARNING_SCHOOL_DATA?.aliasIndex,legacyIds[0])||null,
       aliasKeys:legacyIds[0]&&window.LEARNING_SCHOOL_DATA?.aliasIndex?.aliases?.[legacyIds[0]]||null,
       hash:location.hash
-    }));
+      });
+    });
     if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.title.includes('Memorized words')) {
       throw new Error('Flashcards did not open the shared memorized words list: '+JSON.stringify(flashcardList));
     }
