@@ -519,13 +519,46 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.waitForSelector('.dictation-answer');
     const answerSheet = await page.evaluate(() => ({
       count: document.querySelectorAll('.dictation-answer').length,
+      flashcardActions: document.querySelectorAll('.dictation-answer [data-dictation-card]').length,
       hasPersianWords: [...document.querySelectorAll('.dictation-answer .fa')].every(node => !!node.textContent.trim()),
       selfAssessmentExplained: document.querySelector('#learningExercise')?.textContent.includes('not machine-graded')
     }));
-    if (answerSheet.count !== 10 || !answerSheet.hasPersianWords || !answerSheet.selfAssessmentExplained) {
+    if (answerSheet.count !== 10 || answerSheet.flashcardActions !== answerSheet.count || !answerSheet.hasPersianWords || !answerSheet.selfAssessmentExplained) {
       throw new Error('Dictation answer sheet is incomplete or misleading: ' + JSON.stringify(answerSheet));
     }
     await page.locator('[data-dictation-mark="0"][data-value="correct"]').click();
+    const firstDictationWord = await page.locator(".dictation-answer").first().locator(".fa").textContent();
+    const memorizedBeforeCard = await page.evaluate(() => ({
+      doneIds: window.__getDoneIds?.() || [],
+      modern: localStorage.getItem("vocab_memorized_words_v1"),
+      legacy: localStorage.getItem("persian_done_v1")
+    }));
+    await page.locator('[data-dictation-card="0"]').click();
+    await page.waitForSelector("#sharedVocabModal:not([hidden])", { timeout: 30000 });
+    const openedDictationCard = await page.evaluate(() => ({
+      word: document.querySelector("#sharedVocabCard .fa")?.textContent || "",
+      english: document.querySelector("#sharedVocabCard .meaning-en")?.textContent || "",
+      persian: document.querySelector("#sharedVocabCard .meaning-fa")?.textContent || "",
+      arabic: document.querySelector("#sharedVocabCard .meaning-ar")?.textContent || ""
+    }));
+    if (openedDictationCard.word !== firstDictationWord || !openedDictationCard.english) {
+      throw new Error("Dictation flashcard must open the exact answer with its meaning: " + JSON.stringify({ firstDictationWord, openedDictationCard }));
+    }
+    await page.locator("#sharedVocabModal [data-vocab-close]").first().click();
+    await page.waitForFunction(() => document.querySelector("#sharedVocabModal")?.hidden === true);
+    const afterDictationCard = await page.evaluate(() => ({
+      count: document.querySelectorAll(".dictation-answer").length,
+      markedCorrect: document.querySelector('[data-dictation-mark="0"][data-value="correct"]')?.getAttribute("aria-pressed") === "true",
+      doneIds: window.__getDoneIds?.() || [],
+      modern: localStorage.getItem("vocab_memorized_words_v1"),
+      legacy: localStorage.getItem("persian_done_v1")
+    }));
+    if (afterDictationCard.count !== 10 || !afterDictationCard.markedCorrect || JSON.stringify(afterDictationCard.doneIds) !== JSON.stringify(memorizedBeforeCard.doneIds) ||
+        afterDictationCard.modern !== memorizedBeforeCard.modern || afterDictationCard.legacy !== memorizedBeforeCard.legacy) {
+      throw new Error("Closing a dictation flashcard must preserve results and memorized state: " + JSON.stringify({ memorizedBeforeCard, afterDictationCard }));
+    }
+    console.log("PASS: each dictation result opens its exact revealed trilingual flashcard and returns without changing results or memorized state");
+
     await page.locator('#dictationSave').click();
     const savedAssessment = await page.evaluate(() => JSON.parse(localStorage.getItem('vocab_dictation_self_assessment_v1') || '[]'));
     if (!savedAssessment.length || savedAssessment[savedAssessment.length - 1].items[0].status !== 'correct') {

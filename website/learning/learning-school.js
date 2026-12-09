@@ -452,9 +452,24 @@
    return;
   }
   if(dictationIndex>=dictationSession.length){
-   const rows=dictationSession.map((entry,i)=>{const status=dictationMarks[i]||"unmarked";return '<article class="panel dictation-answer"><div class="row"><b>'+(i+1)+'.</b><strong class="fa" lang="fa" dir="rtl">'+esc(entry.row.fa)+'</strong><span class="mut">'+esc(entry.row.en||entry.row.sem?.enMeaning||"")+'</span></div><div class="row"><button type="button" data-dictation-mark="'+i+'" data-value="correct" class="'+(status==="correct"?"pri":"")+'" aria-pressed="'+(status==="correct")+'">✓ I got it right</button><button type="button" data-dictation-mark="'+i+'" data-value="review" class="'+(status==="review"?"pri":"")+'" aria-pressed="'+(status==="review")+'">↻ Needs review</button></div><small class="mut">Sound families: '+esc(entry.analysis.families.map(x=>x.label).join(" · "))+'</small></article>'}).join("");
+   const rows=dictationSession.map((entry,i)=>{const status=dictationMarks[i]||"unmarked";return '<article class="panel dictation-answer"><div class="row"><b>'+(i+1)+'.</b><strong class="fa" lang="fa" dir="rtl">'+esc(entry.row.fa)+'</strong><span class="mut">'+esc(entry.row.en||entry.row.sem?.enMeaning||"")+'</span></div><div class="row"><button type="button" data-dictation-card="'+i+'" aria-label="Show flashcard for '+esc(entry.row.fa)+'">📖 Show flashcard</button></div><small class="mut" data-dictation-card-status="'+i+'" aria-live="polite"></small><div class="row"><button type="button" data-dictation-mark="'+i+'" data-value="correct" class="'+(status==="correct"?"pri":"")+'" aria-pressed="'+(status==="correct")+'">✓ I got it right</button><button type="button" data-dictation-mark="'+i+'" data-value="review" class="'+(status==="review"?"pri":"")+'" aria-pressed="'+(status==="review")+'">↻ Needs review</button></div><small class="mut">Sound families: '+esc(entry.analysis.families.map(x=>x.label).join(" · "))+'</small></article>'}).join("");
    const done=Object.values(dictationMarks).filter(x=>x==="correct").length,review=Object.values(dictationMarks).filter(x=>x==="review").length;
    root.innerHTML='<div class="panel"><h3>Answer sheet · برگهٔ پاسخ</h3><p>Compare each word with your notebook. Mark your own result; these are self-assessments, not machine-graded spelling scores.</p><div class="mut">'+done+' marked correct · '+review+' need review · '+(dictationSession.length-done-review)+' not yet marked</div><div class="dictation-answer-list">'+rows+'</div><div class="row"><button type="button" class="pri" id="dictationSave">Save self-assessment</button><button type="button" id="dictationAgain">New random round</button><button type="button" id="dictationBack">Back to learning methods</button></div><p class="mut" id="dictationSaved" aria-live="polite"></p></div>';
+   root.querySelectorAll("[data-dictation-card]").forEach(button=>button.onclick=async()=>{
+    const itemIndex=Number(button.dataset.dictationCard),entry=dictationSession?.[itemIndex];
+    if(!entry?.row)return;
+    button.disabled=true;
+    const status=root.querySelector('[data-dictation-card-status="'+itemIndex+'"]');
+    if(status)status.textContent="Loading vocabulary meanings…";
+    try{
+     if(typeof window.ensureLearningSemantics==="function"&&!window.LEARNING_SCHOOL_SEMANTICS_READY)await window.ensureLearningSemantics();
+     const opened=window.openSharedVocabularyCard?.(String(entry.row.id),button,entry.row,true);
+     if(!opened)throw new Error("The matching vocabulary record is unavailable.");
+     if(status)status.textContent="";
+    }catch(error){
+     if(status)status.textContent="Flashcard unavailable. Please try again.";
+    }finally{button.disabled=false}
+   });
    root.querySelectorAll("[data-dictation-mark]").forEach(button=>button.onclick=()=>{dictationMarks[button.dataset.dictationMark]=button.dataset.value;renderDictation()});
    $("#dictationSave").onclick=()=>{try{const key="vocab_dictation_self_assessment_v1",history=JSON.parse(localStorage.getItem(key)||"[]");history.push({savedAt:new Date().toISOString(),items:dictationSession.map((entry,i)=>({word:entry.row.fa,itemId:entry.row.id,status:dictationMarks[i]||"unmarked",families:entry.analysis.families.map(x=>x.id)}))});localStorage.setItem(key,JSON.stringify(history.slice(-200)));$("#dictationSaved").textContent="Your self-assessment has been saved on this device."}catch(_){$("#dictationSaved").textContent="Could not save on this device. You can still review the answer sheet."}};
    $("#dictationAgain").onclick=()=>{dictationSession=null;renderDictation()};
