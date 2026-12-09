@@ -549,18 +549,27 @@ async function waitFor(page, expression, label, timeout = 60000) {
       throw new Error('Explicit memorized status did not persist for the current canonical item: '+JSON.stringify(memorizedSeed));
     }
     await page.locator('#learningMemorized').click();
-    await page.waitForSelector('#memorizedWordResults',{timeout:30000});
-    const memorizedList = await page.evaluate(() => ({
-      hash:location.hash,
-      title:document.querySelector('.memorized-words-list h3')?.textContent||'',
-      count:document.querySelectorAll('#memorizedWordResults .memorized-word-entry').length,
-      actions:document.querySelectorAll('#memorizedWordResults [data-memorized-practice]').length,
-      word:document.querySelector('#memorizedWordResults .fa')?.textContent||'',
-      search:!!document.querySelector('#memorizedWordSearch'),
-      stored:JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length,
-      module:typeof window.openMemorizedWordsPage,
-      body:(document.body?.innerText||'').slice(0,600)
-    }));
+    await page.waitForFunction(()=>location.hash==='#/memorized',{timeout:30000});
+    await page.waitForSelector('#memorizedWordResults',{state:'attached',timeout:30000});
+    const memorizedList = await page.evaluate(() => {
+      const result=document.querySelector('#memorizedWordResults');
+      const panel=result?.closest('.memorized-words-list');
+      return ({
+        hash:location.hash,
+        title:document.querySelector('.memorized-words-list h3')?.textContent||'',
+        count:document.querySelectorAll('#memorizedWordResults .memorized-word-entry').length,
+        actions:document.querySelectorAll('#memorizedWordResults [data-memorized-practice]').length,
+        word:document.querySelector('#memorizedWordResults .fa')?.textContent||'',
+        search:!!document.querySelector('#memorizedWordSearch'),
+        stored:JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length,
+        openMemorizedType:typeof window.openMemorizedWordsPage,
+        learningSchoolType:typeof window.learningSchool,
+        panelDisplay:panel?getComputedStyle(panel).display:null,
+        resultDisplay:result?getComputedStyle(result).display:null,
+        routeBoot:document.documentElement.classList.contains('route-boot'),
+        body:(document.body?.innerText||'').slice(0,700)
+      });
+    });
     if(memorizedList.actions!==1)throw new Error('Memorized route did not render the saved record: '+JSON.stringify(memorizedList));
     if(!memorizedList.title.includes('Memorized words')||memorizedList.count!==1||!memorizedList.word||!memorizedList.search) {
       throw new Error('Memorized words list did not show the saved word and search: '+JSON.stringify(memorizedList));
