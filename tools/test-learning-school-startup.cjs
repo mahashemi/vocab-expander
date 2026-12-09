@@ -635,7 +635,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
       count:document.querySelectorAll('#memorizedWordResults [data-memorized-card]').length,
       word:document.querySelector('#memorizedWordResults .memorized-word-fa')?.textContent||'',
       term:document.querySelector('#memorizedWordResults .memorized-word-card-top')?.textContent||'',
-      title:document.querySelector('.memorized-words-list h3')?.textContent||''
+      title:document.querySelector('.memorized-words-list h3')?.textContent||'',
+      legacyDebug:window.__memorizedLegacyDiagnostics||null,
+      listDebug:window.__memorizedListDiagnostics||null,
+      doneIds:window.__getDoneIds?.()||[],
+      store:JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]')
     }));
     if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.term.includes('TERM 03')||!flashcardList.title.includes('Memorized words')) {
       throw new Error('Flashcards did not open the shared memorized words list: '+JSON.stringify(flashcardList));
