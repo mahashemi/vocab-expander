@@ -130,7 +130,10 @@
  }
  function memorizedRecords(){
   const records=new Map(window.VocabMemorizedWords.list().map(record=>[record.itemId,record]));
-  const doneIds=legacyDoneIds();
+  // Read the current legacy bookmark set directly here: the list is an
+  // explicit cross-surface view and must not inherit a stale queue snapshot.
+  const doneIds=new Set((window.__getDoneIds?.()||[]).map(String));
+  legacyDoneSnapshot=doneIds;
   const byCanonical=new Map(items().map(item=>[canonicalItemId(item.id,null,item),item]));
   const sourceRows=new Map((window.__getAllVocabRows?.()||[]).map(item=>[String(item.id),item]));
   // The static Learning School index may carry canonical row IDs, while the
