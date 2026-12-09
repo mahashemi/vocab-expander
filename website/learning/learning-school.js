@@ -159,6 +159,9 @@
  }
  function renderMemorizedResults(){
   const target=$("#memorizedWordResults");if(!target)return;
+  // Re-read legacy bookmarks when the list is opened/refreshed: Flashcards may
+  // have changed persian_done_v1 since the last Learning School render.
+  legacyDoneSnapshot=null;
   const query=memorizedQuery.trim().toLocaleLowerCase(),all=memorizedRecords(),byId=new Map(items().map(row=>[canonicalItemId(row.id,null,row),row]));
   const records=all.filter(record=>{const item=byId.get(record.itemId),text=[record.fa,record.en,item?.tr,item?.xf,String(record.bk),String(record.ch)].join(" ").toLocaleLowerCase();return (term==="all"||Number(record.bk)===Number(term))&&(!query||text.includes(query))}).sort((a,b)=>Date.parse(b.markedAt||0)-Date.parse(a.markedAt||0));
   const selectedVisible=records.filter(record=>selectedMemorized.has(record.itemId)).length;
