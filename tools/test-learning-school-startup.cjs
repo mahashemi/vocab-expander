@@ -704,9 +704,11 @@ async function waitFor(page, expression, label, timeout = 60000) {
     },filterSeed.id);
     await page.locator('#learningMemorized').click();
     await page.waitForSelector('#memorizedSelectAll');
+    const visibleMemorizedCount=await page.locator('#memorizedWordResults .memorized-word-entry').count();
+    if(visibleMemorizedCount<3)throw new Error('Expected the seeded memorized words to be visible before bulk selection: '+visibleMemorizedCount);
     await page.locator('#memorizedSelectAll').check();
     const selectedCount=await page.locator('#memorizedSelectionCount').textContent();
-    if(!selectedCount.includes('3 selected'))throw new Error('Select all did not select the visible memorized words: '+selectedCount);
+    if(!selectedCount.includes(visibleMemorizedCount+' selected'))throw new Error('Select all did not select every visible memorized word: '+JSON.stringify({selectedCount,visibleMemorizedCount}));
     page.once('dialog',dialog=>dialog.accept());
     await page.locator('#memorizedRemoveSelected').click();
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('vocab_memorized_words_v1')||'[]').length===0);
