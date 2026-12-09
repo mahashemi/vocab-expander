@@ -179,6 +179,7 @@
   if(tab==="portal")return "#/";
   if(tab==="verbs")return "#/verbs";
   if(tab==="school")return "#/learning";
+  if(tab==="memorized")return "#/memorized";
   const term=activeTerm||3,name=routeNames[tab]||"study";
   let path="#/term/"+term+"/"+name;
   let lesson=null;
@@ -212,6 +213,12 @@
    try{await window.ensureLearningSchool()}catch(error){if(request===routeRequest){applyingRoute=false;document.documentElement.classList.remove("route-boot");}console.error(error);return}
    if(request!==routeRequest)return;
    activeTerm=null;tab="school";$id("termNav").hidden=true;window.__vocabRouteLesson=null;render();applyingRoute=false;return;
+  }
+  if(raw==="#/memorized"){
+   applyingRoute=true;
+   try{await window.ensureLearningSchool()}catch(error){if(request===routeRequest){applyingRoute=false;document.documentElement.classList.remove("route-boot");}console.error(error);return}
+   if(request!==routeRequest)return;
+   activeTerm=null;tab="memorized";$id("termNav").hidden=true;window.__vocabRouteLesson=null;render();applyingRoute=false;return;
   }
   if(raw==="#/verbs"){
    applyingRoute=true;
@@ -250,7 +257,7 @@
  }
  window.render=function(){
   document.documentElement.classList.remove("route-boot");
-  if(tab==="portal")portal();else if(tab==="home")home();else if(tab==="cards")cards();else if(tab==="quiz")startQuiz();else if(tab==="khulasa")khulasa();else if(tab==="essays")essays();else if(tab==="speeches")speeches();else if(tab==="verbs")window.verbTreasury();else if(tab==="school")window.learningSchool();
+  if(tab==="portal")portal();else if(tab==="memorized")window.openMemorizedWordsPage?.();else if(tab==="home")home();else if(tab==="cards")cards();else if(tab==="quiz")startQuiz();else if(tab==="khulasa")khulasa();else if(tab==="essays")essays();else if(tab==="speeches")speeches();else if(tab==="verbs")window.verbTreasury();else if(tab==="school")window.learningSchool();
   updateStats();syncRoute();
   if(activeTerm&&tab!=="portal"&&window.performance&&window.performance.mark){
    const routeMark="vocab-term"+String(activeTerm).padStart(2,"0")+"-route-ready";
