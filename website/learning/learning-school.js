@@ -131,10 +131,16 @@
  function memorizedRecords(){
   const records=new Map(window.VocabMemorizedWords.list().map(record=>[record.itemId,record]));
   const doneIds=legacyDoneIds();
-  for(const item of items()){
-   if(!doneIds.has(String(item.id)))continue;
-   const itemId=canonicalItemId(item.id,null,item);
-   if(!records.has(itemId))records.set(itemId,{itemId,legacyId:String(item.id),fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0,markedAt:""});
+  const byCanonical=new Map(items().map(item=>[canonicalItemId(item.id,null,item),item]));
+  // The static Learning School index uses canonical IDs, while the original
+  // Flashcards store uses legacy occurrence IDs. Resolve through the manifest
+  // alias index instead of comparing those two different ID formats directly.
+  for(const legacyId of doneIds){
+   const resolved=window.VocabLearningIdentity.resolveLegacyId(identitySnapshot?.aliasIndex,String(legacyId));
+   if(resolved.status!=="resolved"||records.has(resolved.itemId))continue;
+   const item=byCanonical.get(resolved.itemId);
+   if(!item)continue;
+   records.set(resolved.itemId,{itemId:resolved.itemId,legacyId:String(legacyId),fa:String(item.fa||""),en:String(item.en||item.sem?.enMeaning||""),bk:Number(item.bk)||0,ch:Number(item.ch)||0,markedAt:""});
   }
   return [...records.values()];
  }
