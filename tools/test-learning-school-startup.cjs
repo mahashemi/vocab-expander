@@ -556,6 +556,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
       const button=document.querySelector('#learningMemorized');
       return ({
         hash:location.hash,
+        routeDebug:window.__getVocabRouteDebug?.()||null,
         title:document.querySelector('.memorized-words-list h3')?.textContent||'',
         count:document.querySelectorAll('#memorizedWordResults .memorized-word-entry').length,
         actions:document.querySelectorAll('#memorizedWordResults [data-memorized-practice]').length,
