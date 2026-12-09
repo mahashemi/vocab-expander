@@ -578,7 +578,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     });
     if(memorizedList.hash!=='#/memorized')throw new Error('Memorized button did not retain its dedicated route: '+JSON.stringify(memorizedList));
     await page.waitForSelector('#memorizedWordResults',{state:'attached',timeout:30000});
-    if(memorizedList.actions!==1)throw new Error('Memorized route did not render the saved record: '+JSON.stringify(memorizedList));
+    if(memorizedList.actions!==1)throw new Error('Memorized route did not render the saved record: '+JSON.stringify({...memorizedList,pageErrors:errors,consoleErrors,failedRequests:failedRequests.slice(-8)}));
     if(!memorizedList.title.includes('Memorized words')||memorizedList.count!==1||!memorizedList.word||!memorizedList.search||!memorizedList.dedicatedPage||memorizedList.learningFiltersVisible||memorizedList.termNavigationVisible) {
       throw new Error('Memorized words did not render as a standalone library page: '+JSON.stringify(memorizedList));
     }
