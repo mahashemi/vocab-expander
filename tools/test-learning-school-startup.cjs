@@ -526,6 +526,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if (answerSheet.count !== 10 || answerSheet.flashcardActions !== answerSheet.count || !answerSheet.hasPersianWords || !answerSheet.selfAssessmentExplained) {
       throw new Error('Dictation answer sheet is incomplete or misleading: ' + JSON.stringify(answerSheet));
     }
+    await page.locator('[data-dictation-mark="0"][data-value="correct"]').click();
     const firstDictationWord = await page.locator(".dictation-answer").first().locator(".fa").textContent();
     const memorizedBeforeCard = await page.evaluate(() => ({
       doneIds: window.__getDoneIds?.() || [],
@@ -547,17 +548,17 @@ async function waitFor(page, expression, label, timeout = 60000) {
     await page.waitForFunction(() => document.querySelector("#sharedVocabModal")?.hidden === true);
     const afterDictationCard = await page.evaluate(() => ({
       count: document.querySelectorAll(".dictation-answer").length,
+      markedCorrect: document.querySelector('[data-dictation-mark="0"][data-value="correct"]')?.getAttribute("aria-pressed") === "true",
       doneIds: window.__getDoneIds?.() || [],
       modern: localStorage.getItem("vocab_memorized_words_v1"),
       legacy: localStorage.getItem("persian_done_v1")
     }));
-    if (afterDictationCard.count !== 10 || JSON.stringify(afterDictationCard.doneIds) !== JSON.stringify(memorizedBeforeCard.doneIds) ||
+    if (afterDictationCard.count !== 10 || !afterDictationCard.markedCorrect || JSON.stringify(afterDictationCard.doneIds) !== JSON.stringify(memorizedBeforeCard.doneIds) ||
         afterDictationCard.modern !== memorizedBeforeCard.modern || afterDictationCard.legacy !== memorizedBeforeCard.legacy) {
       throw new Error("Closing a dictation flashcard must preserve results and memorized state: " + JSON.stringify({ memorizedBeforeCard, afterDictationCard }));
     }
     console.log("PASS: each dictation result opens its exact revealed trilingual flashcard and returns without changing results or memorized state");
 
-    await page.locator('[data-dictation-mark="0"][data-value="correct"]').click();
     await page.locator('#dictationSave').click();
     const savedAssessment = await page.evaluate(() => JSON.parse(localStorage.getItem('vocab_dictation_self_assessment_v1') || '[]'));
     if (!savedAssessment.length || savedAssessment[savedAssessment.length - 1].items[0].status !== 'correct') {
