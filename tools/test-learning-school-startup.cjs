@@ -579,7 +579,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if(removed!==0)throw new Error('Removing a memorized word did not update persistent storage');
 
     // The existing flashcard bookmark (persian_done_v1) is the original source
-    // of memorized status; it must have its own visible list and sync to School.
+    // of memorized status; Flashcards must open the same shared memorized route.
     await page.evaluate(() => window.ensureAllTermsLoaded());
     await page.evaluate(() => window.gotoTab('cards'));
     await page.waitForSelector('#dn');
@@ -590,14 +590,15 @@ async function waitFor(page, expression, label, timeout = 60000) {
     });
     if(!legacyBookmark.ids.length||!legacyBookmark.record)throw new Error('Flashcard memorized action did not save its original progress key');
     await page.locator('#viewMemorized').click();
-    await page.waitForSelector('#memorizedCardResults [data-open-memorized]');
+    await page.waitForFunction(()=>location.hash==='#/memorized',{timeout:30000});
+    await page.waitForSelector('#memorizedWordResults [data-memorized-card]');
     const flashcardList = await page.evaluate(() => ({
-      count:document.querySelectorAll('#memorizedCardResults [data-open-memorized]').length,
-      word:document.querySelector('#memorizedCardResults .fa')?.textContent||'',
-      title:document.querySelector('.memorized-card-library h2')?.textContent||''
+      count:document.querySelectorAll('#memorizedWordResults [data-memorized-card]').length,
+      word:document.querySelector('#memorizedWordResults .memorized-word-fa')?.textContent||'',
+      title:document.querySelector('.memorized-words-list h3')?.textContent||''
     }));
     if(flashcardList.count!==1||flashcardList.word!==legacyBookmark.record.fa||!flashcardList.title.includes('Memorized words')) {
-      throw new Error('Flashcards did not expose the original memorized words list: '+JSON.stringify(flashcardList));
+      throw new Error('Flashcards did not open the shared memorized words list: '+JSON.stringify(flashcardList));
     }
     const learningRoute=new URL(base.toString());learningRoute.searchParams.set('memorized-sync-test','1');
     await page.goto(learningRoute.toString(),{waitUntil:'load',timeout:120000});
