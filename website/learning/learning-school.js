@@ -448,7 +448,7 @@
    focusedLegacyId=null;makeQueue();render();
   });
   $("#learningNotebook").onclick=()=>{showMistakes=true;showMemorized=false;exercise()};
-  $("#learningMemorized").onclick=()=>{window.gotoTab?.("memorized")};
+  $("#learningMemorized").onclick=()=>{location.hash="#/memorized"};
   const dictationButton=$("#learningDictation");if(dictationButton)dictationButton.onclick=()=>{mode="dictation";dictationSession=null;render()};
   if(mode==="dictation")renderDictation();else exercise();
   if(mode!=="dictation"&&!window.__learningSchoolFirstExerciseMarked&&current&&window.performance&&window.performance.mark){window.__learningSchoolFirstExerciseMarked=true;window.performance.mark("vocab-learning-school-first-exercise")}
