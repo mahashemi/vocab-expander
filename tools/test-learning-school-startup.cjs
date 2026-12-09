@@ -722,8 +722,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
       window.__setDoneId(row.id,true);
     },bulkSeed);
     await page.reload({waitUntil:'load',timeout:120000});
-    await page.waitForSelector('.learning-question #learningAnswer',{timeout:90000});
-    await page.locator('#learningMemorized').click();
+    await page.waitForSelector('.memorized-library-page',{timeout:90000});
     await page.waitForSelector('#memorizedRemoveAll');
     page.once('dialog',dialog=>dialog.dismiss());
     await page.locator('#memorizedRemoveAll').click();
