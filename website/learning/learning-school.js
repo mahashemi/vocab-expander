@@ -21,7 +21,7 @@
  const modeRegistry=window.VocabLearningModeRegistry.create(Object.values(modes));
  window.VocabLearningSchoolModeIds=modeRegistry.list().map(item=>item.id);
  if(["imla","imla-school","skip-gram","letter-sequence","meaning-recall","reverse-meaning"].some(id=>!modeRegistry.get(id)))throw new Error("The Learning School is missing a required independent learning mode.");
- let mode="imla",term="all",queueFilter="all",queue=[],index=0,current=null,prompt=null,hints=0,started=0,checked=false,identitySnapshot=null,reviewMap=new Map(),reviewCounts={new:0,due:0,weak:0},showMistakes=false,showMemorized=false,memorizedQuery="",focusedLegacyId=null,meaningLanguage="en",dictationSession=null,dictationIndex=0,dictationLength=10,dictationMarks={};
+ let mode="imla",term="all",queueFilter="all",difficultyFilter="all",spellingFilter="all",memorizedFilter="all",queue=[],index=0,current=null,prompt=null,hints=0,started=0,checked=false,identitySnapshot=null,reviewMap=new Map(),reviewCounts={new:0,due:0,weak:0},showMistakes=false,showMemorized=false,memorizedQuery="",selectedMemorized=new Set(),focusedLegacyId=null,meaningLanguage="en",dictationSession=null,dictationIndex=0,dictationLength=10,dictationMarks={};
  function buildIdentity(){
   if(identitySnapshot)return;
   const data=window.LEARNING_SCHOOL_DATA;
@@ -93,12 +93,32 @@
   element.setAttribute("aria-label","Recall confidence: "+label+", "+result.confidence+" percent. "+explanation);
   element.dataset.status=result.status;
  }
+ function itemDifficulty(item){
+  const id=canonicalItemId(item.id,null,item),events=history().filter(event=>event.itemId===id);
+  if(events.length<2)return "medium";
+  const accuracy=events.filter(event=>event.correct).length/events.length;
+  const errorEvents=events.filter(event=>!event.correct||(event.errorTypes||[]).length>0).length;
+  if(events.length>=3&&accuracy>=.85&&errorEvents===0)return "easy";
+  if(events.length>=2&&(accuracy<.6||errorEvents>=3))return "hard";
+  return "medium";
+ }
+ const SOUND_FAMILIES=["سصث","زذضظ","تط","حه"];
+ const VISUAL_FAMILIES=["بپتث","جچحخ","دذ","رڑزژ","سش","صض","طظ","عغ","کگ"];
+ function hasFamily(text,families){const value=String(text||"").normalize("NFC");return families.some(group=>[...group].some(ch=>value.includes(ch)))}
+ function matchesGlobalFilters(item){
+  if(difficultyFilter!=="all"&&itemDifficulty(item)!==difficultyFilter)return false;
+  if(spellingFilter==="sound"&&!hasFamily(item.fa,SOUND_FAMILIES))return false;
+  if(spellingFilter==="visual"&&!hasFamily(item.fa,VISUAL_FAMILIES))return false;
+  if(memorizedFilter==="only"&&!isMemorized(item))return false;
+  if(memorizedFilter==="hide"&&isMemorized(item))return false;
+  return true;
+ }
  function eligibleRows(){
   const selected=modeRegistry.get(mode);
   let candidates=items().filter(x=>term==="all"||Number(x.bk)===Number(term));
   if(focusedLegacyId)candidates=candidates.filter(x=>String(x.id)===String(focusedLegacyId));
   const canonicalRows=window.VocabLearningManifest.selectPracticeRows(candidates,identitySnapshot?.aliasIndex,term);
-  return canonicalRows.filter(x=>selected&&selected.eligible(x,mode==="meaning-recall"?{language:meaningLanguage}:{}));
+  return canonicalRows.filter(x=>selected&&selected.eligible(x,mode==="meaning-recall"?{language:meaningLanguage}:{})).filter(matchesGlobalFilters);
  }
  function notebookRows(){
   const latest=new Map(),byLegacy=new Map();
