@@ -1080,15 +1080,35 @@ function sentence(i){
  return out;
 }
 
+function flashcardCanonicalId(item){
+ if(!item)return "";
+ if(!window.VocabLearningManifest||!window.VocabLearningIdentity)return "legacy:"+String(item.id||"unknown");
+ if(!window.__flashcardIdentitySnapshot)window.__flashcardIdentitySnapshot=window.VocabLearningManifest.build(all());
+ const index=window.__flashcardIdentitySnapshot.aliasIndex;
+ let resolved=window.VocabLearningIdentity.resolveLegacyId(index,String(item.id||""));
+ if(resolved.status!=="resolved")resolved=window.VocabLearningIdentity.resolveLegacyId(index,window.VocabLearningManifest.legacyStableKey(String(item.id||""),String(item.fa||"")));
+ return resolved.status==="resolved"?resolved.itemId:"legacy:"+String(item.id||"unknown");
+}
+function flashcardSessionPanel(){
+ const session=window.VocabMemorizedWords?.activeSession(),name=session?.name||"";
+ return '<section class="flashcard-session-group" aria-label="Flashcard study group"><div class="flashcard-session-heading"><b>Study group</b><span>'+(session?'Active group: '+esc(name):'Choose a group before marking words as memorized.')+'</span></div><div class="flashcard-session-controls"><label class="sr-only" for="flashcardSessionName">Study group name</label><input id="flashcardSessionName" type="text" maxlength="80" value="'+esc(name)+'" placeholder="e.g. Day 1 · Morning revision" autocomplete="off"><button type="button" id="flashcardStartSession" class="pri">'+(session?'Change group':'Start session')+'</button><button type="button" id="flashcardEndSession" '+(!session?'disabled':'')+'>End session</button></div><small id="flashcardSessionStatus" class="mut" aria-live="polite">'+(session?'Newly memorized words will be collected under this group.':'Start a named session to collect mastered words together.')+'</small></section>';
+}
+function bindFlashcardSessionPanel(){
+ const input=$("#flashcardSessionName"),start=$("#flashcardStartSession"),end=$("#flashcardEndSession"),status=$("#flashcardSessionStatus");
+ if(start)start.onclick=()=>{const session=window.VocabMemorizedWords?.startSession(input?.value||"");if(!session){if(status)status.textContent="Enter a group name (up to 80 characters) to start this session.";input?.focus();return}cards()};
+ if(end)end.onclick=()=>{window.VocabMemorizedWords?.endSession();cards()};
+}
+
 function cards(){
   if(!deck.length)deck=pool().filter(i=>!hideDone||!done.has(i.id));
   const hb=`<label class="mut"><input type="checkbox" id="hd" ${hideDone?"checked":""} style="width:auto;margin:0 6px 0 0">Hide memorized</label>`;
   const bindMemorized=()=>{const button=$("#viewMemorized");if(button)button.onclick=showMemorizedCardList};
+  const sessionPanel=flashcardSessionPanel();
   const bindHd=()=>{const h=$("#hd");if(h)h.onchange=()=>{hideDone=h.checked;deck=[];idx=0;flip=false;cards()}};
-  if(!deck.length){v.innerHTML="<p>Nothing to show here (empty selection, or everything is memorized).</p>"+hb+'<button type="button" id="viewMemorized">View memorized words · '+done.size+'</button>';bindHd();bindMemorized();return}
+  if(!deck.length){v.innerHTML=sessionPanel+"<p>Nothing to show here (empty selection, or everything is memorized).</p>"+hb+'<button type="button" id="viewMemorized">View memorized words · '+done.size+'</button>';bindHd();bindMemorized();bindFlashcardSessionPanel();return}
   if(idx>=deck.length)idx=0;
   const i=deck[idx];
-  v.innerHTML=`<div class="flashcard-heading"><div><b>Flashcard ${idx+1} of ${deck.length}</b><span>${flip?"Meaning revealed":"Recall the meaning, then reveal it"}</span></div><span class="flashcard-progress">${Math.round((idx+1)*100/deck.length)}%</span></div>
+  v.innerHTML=sessionPanel+`<div class="flashcard-heading"><div><b>Flashcard ${idx+1} of ${deck.length}</b><span>${flip?"Meaning revealed":"Recall the meaning, then reveal it"}</span></div><span class="flashcard-progress">${Math.round((idx+1)*100/deck.length)}%</span></div>
   <div class="flashcard-actionbar" role="group" aria-label="Flashcard controls">
     <button id="pv" type="button" aria-label="Previous flashcard" title="Previous flashcard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
     <button id="flipCard" class="pri" type="button" aria-label="${flip?"Flip back to word":"Reveal meaning"}" title="${flip?"Flip back to word":"Reveal meaning"}" aria-pressed="${flip}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${flip?'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>':'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'}</svg></button>
@@ -1097,11 +1117,23 @@ function cards(){
     <button id="dn" class="${done.has(i.id)?"on":""}" type="button" aria-label="${done.has(i.id)?"Remove memorized status":"Mark as memorized"}" title="${done.has(i.id)?"Memorized — click to undo":"Mark as memorized"}" aria-pressed="${done.has(i.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${done.has(i.id)?'<path d="M5 12.5 9.5 17 19 7.5"/><path d="M5 3h14v18l-7-4-7 4z"/>':'<path d="M5 3h14v18l-7-4-7 4z"/>'}</svg></button>
   </div>
   <div class="card flashcard-card ${flip?"is-revealed":""}" id="c" style="cursor:default" aria-live="polite">${flip?`<div class="flashcard-side-label">ANSWER · پاسخ</div><div class="fa" lang="fa" dir="rtl">${esc(i.fa)}</div><div class="tr">${esc(i.tr)}</div><p>${esc(i.en)}</p>${sentence(i)}`:`<div class="flashcard-side-label">PROMPT · واژه</div><div class="fa" lang="fa" dir="rtl">${esc(i.fa)}</div><p class="flashcard-prompt">Recall the meaning, then reveal it.</p>`}</div>
-  <div class="flashcard-secondary">${hb}<span class="mut">Progress: ${pool().filter(x=>done.has(x.id)).length} / ${pool().length} memorized</span><button type="button" id="viewMemorized">View memorized words · ${done.size}</button></div><p class="flashcard-shortcuts" aria-label="Keyboard shortcuts">Keyboard: <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Space</kbd> reveal / hide · <kbd>S</kbd> shuffle · <kbd>M</kbd> memorized</p>`;  bindHd();bindMemorized();
+  <div class="flashcard-secondary">${hb}<span class="mut">Progress: ${pool().filter(x=>done.has(x.id)).length} / ${pool().length} memorized</span><button type="button" id="viewMemorized">View memorized words · ${done.size}</button></div><p class="flashcard-shortcuts" aria-label="Keyboard shortcuts">Keyboard: <kbd>←</kbd> <kbd>→</kbd> previous / next · <kbd>Space</kbd> reveal / hide · <kbd>S</kbd> shuffle · <kbd>M</kbd> memorized</p>`;  bindHd();bindMemorized();bindFlashcardSessionPanel();
   // Keep clicks inside the revealed card (including semantic details) from reaching any enclosing dismiss handler.
   const cardSurface=$("#c");
   if(cardSurface)cardSurface.addEventListener("click",e=>e.stopPropagation());
-  $("#dn").onclick=()=>{done.has(i.id)?done.delete(i.id):done.add(i.id);saveDone();if(hideDone)deck=[];cards()};
+  $("#dn").onclick=()=>{
+   if(done.has(i.id)){
+    done.delete(i.id);
+    const canonicalId=flashcardCanonicalId(i);if(canonicalId)window.VocabMemorizedWords?.unmark(canonicalId);
+   }else{
+    const session=window.VocabMemorizedWords?.activeSession();
+    if(!session){const status=$("#flashcardSessionStatus"),input=$("#flashcardSessionName");if(status)status.textContent="Start a named study session first; then this word will be saved under that group.";input?.focus();return}
+    const itemId=flashcardCanonicalId(i);
+    window.VocabMemorizedWords.mark({itemId,legacyId:String(i.id),fa:String(i.fa||""),en:String(i.en||""),tr:String(i.tr||""),bk:Number(i.bk)||0,ch:Number(i.ch)||0});
+    done.add(i.id);
+   }
+   saveDone();if(hideDone)deck=[];cards()
+  };
   $("#flipCard").onclick=()=>{flip=!flip;cards()};
   $("#pv").onclick=()=>{idx=(idx-1+deck.length)%deck.length;flip=false;cards()};
   $("#nx").onclick=()=>{idx=(idx+1)%deck.length;flip=false;cards()};
