@@ -177,7 +177,7 @@
   const root=$("#learningExercise");if(!root)return;
   root.innerHTML='<div class="panel learning-notebook memorized-words-list"><div class="memorized-list-heading"><div><h3>Memorized words · واژه‌های حفظ‌شده</h3><p class="mut">Your personal list, saved on this device and shared across all three terms. Removing a word does not delete vocabulary or practice history.</p></div><button type="button" id="closeMemorizedWords">Back to practice</button></div><div class="memorized-search-row"><label for="memorizedWordSearch">Search Persian, transliteration or English</label><input id="memorizedWordSearch" type="search" dir="auto" placeholder="Search your memorized words…"><div class="mut" id="memorizedWordCount">'+memorizedCount()+' memorized words</div></div><div id="memorizedWordResults"></div></div>';
   const input=$("#memorizedWordSearch");input.value=memorizedQuery;input.oninput=()=>{memorizedQuery=input.value;renderMemorizedResults()};
-  $("#closeMemorizedWords").onclick=()=>{showMemorized=false;exercise()};renderMemorizedResults();
+  $("#closeMemorizedWords").onclick=()=>{showMemorized=false;location.hash="#/learning"};renderMemorizedResults();
  }
  function stats(){const h=history(),errors=new Map();for(const event of h)if(event.modeId==="imla")for(const type of event.errorTypes||[])errors.set(type,(errors.get(type)||0)+1);const spellingPatterns=[...errors].sort((a,b)=>b[1]-a[1]).slice(0,3);return {attempts:h.length,correct:h.filter(x=>x.correct).length,items:new Set(h.map(x=>x.itemId)).size,mistakes:notebookRows().length,spellingPatterns}}
  function makeQueue(){
@@ -391,10 +391,11 @@
    focusedLegacyId=null;makeQueue();render();
   });
   $("#learningNotebook").onclick=()=>{showMistakes=true;showMemorized=false;exercise()};
-  $("#learningMemorized").onclick=()=>{showMemorized=true;showMistakes=false;exercise()};
+  $("#learningMemorized").onclick=()=>{location.hash="#/memorized"};
   const dictationButton=$("#learningDictation");if(dictationButton)dictationButton.onclick=()=>{mode="dictation";dictationSession=null;render()};
   if(mode==="dictation")renderDictation();else exercise();
   if(mode!=="dictation"&&!window.__learningSchoolFirstExerciseMarked&&current&&window.performance&&window.performance.mark){window.__learningSchoolFirstExerciseMarked=true;window.performance.mark("vocab-learning-school-first-exercise")}
  }
+ window.openMemorizedWordsPage=()=>{showMemorized=true;showMistakes=false;window.learningSchool()};
  window.learningSchool=()=>{window.ensureSharedVocabularyModal?.();if(mode==="dictation"){mode="imla";dictationSession=null}makeQueue();render()};
 })();
