@@ -204,6 +204,9 @@
  }
  function renderMemorizedList(){
   const root=$("#v");if(!root)return;
+  // The standalone route bypasses the normal Learning School shell, so build
+  // the shared canonical identity index before resolving stored bookmarks.
+  buildIdentity();
   root.innerHTML='<section class="memorized-words-list memorized-library-page" aria-labelledby="memorizedLibraryTitle"><style>'+
    '.memorized-library-page{max-width:980px;margin:12px auto 28px;padding:clamp(16px,3vw,30px);border:1px solid var(--bd);border-radius:24px;background:var(--card);box-shadow:var(--shadow)}'+
    '.memorized-library-page .memorized-list-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:0 0 20px;border-bottom:1px solid var(--bd)}'+
