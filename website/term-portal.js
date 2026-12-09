@@ -293,9 +293,13 @@
  };
  window.gotoTab=async function(t){
   const request=++tabRequest;
+  // A click-driven tab change supersedes any route boot still awaiting data.
+  // Without this, a pending #/learning load can finish after the learner opens
+  // Memorized and silently restore the old route.
+  ++routeRequest;
   try{
    if(t==="verbs")await window.ensureAllTermsLoaded();
-   else if(t==="school")await window.ensureLearningSchool();
+   else if(t==="school"||t==="memorized")await window.ensureLearningSchool();
    else if(["khulasa","speeches","essays"].includes(t)&&activeTerm)await window.ensureFeatureLoaded(activeTerm,t==="essays"?"essays":t);
   }catch(error){const status=$id("globalSearchMeta");if(status)status.textContent="This learning section could not be loaded. Please retry.";console.error(error);return}
   if(request!==tabRequest)return;
