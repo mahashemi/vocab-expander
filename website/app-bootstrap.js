@@ -1109,8 +1109,9 @@ function cards(){
 }
 
 function showMemorizedCardList(){
- const open=()=>{if(typeof window.gotoTab==="function")window.gotoTab("memorized");else location.hash="#/memorized"};
- if(typeof window.ensureLearningSchool==="function")window.ensureLearningSchool().then(open).catch(error=>{console.error(error);location.hash="#/memorized"});else open();
+ // Let the canonical hash router initialise the shared module and render the
+ // exact same library used by the Learning School and direct deep links.
+ location.hash="#/memorized";
  return;
  const rows=()=>all().filter(item=>done.has(item.id)).sort((a,b)=>Number(a.bk)-Number(b.bk)||Number(a.ch)-Number(b.ch)||String(a.fa).localeCompare(String(b.fa)));
  v.innerHTML='<section class="panel memorized-card-library"><div class="row"><div><h2>Memorized words · واژه‌های حفظ‌شده</h2><p class="mut">All words you marked with the bookmark control in flashcards.</p></div><button type="button" id="backToMemorizedCards">Back to flashcards</button></div><label for="memorizedCardSearch">Search Persian, transliteration or English</label><input id="memorizedCardSearch" type="search" dir="auto" placeholder="Search memorized words…"><p class="mut" id="memorizedCardCount"></p><div id="memorizedCardResults"></div></section>';
