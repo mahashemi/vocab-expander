@@ -670,6 +670,52 @@ async function waitFor(page, expression, label, timeout = 60000) {
     if(filterLayout.controls!==4||!filterLayout.spellingPriorityGrouped||!filterLayout.soundFilterLabel.includes('near-sound')||filterLayout.width>filterLayout.viewport+1) {
       throw new Error('Unified Learning School filter bar is incomplete or overflows: '+JSON.stringify(filterLayout));
     }
+    const attributeCoverage = await page.evaluate(() => {
+      const rows=(window.LEARNING_SCHOOL_DATA?.rows||[]).filter(row=>window.VocabImla?.eligible?.(row,{}));
+      const profiles=rows.map(row=>window.__getLearningSchoolFilterAttributes(row));
+      return {
+        eligible:rows.length,
+        sound:profiles.filter(item=>item.hasSoundFamily).length,
+        visual:profiles.filter(item=>item.hasVisualFamily).length,
+        unclassified:profiles.filter(item=>!item.hasSoundFamily&&!item.hasVisualFamily).length,
+        diagnostics:window.__getLearningSchoolFilterDiagnostics?.()||null,
+        summary:document.querySelector('#learningFilterSummary')?.textContent||''
+      };
+    });
+    if(!attributeCoverage.eligible||!attributeCoverage.sound||!attributeCoverage.visual||
+       !attributeCoverage.diagnostics||!attributeCoverage.summary.includes('Showing')) {
+      throw new Error('Learning School vocabulary rows are missing derived filter attributes or live coverage counts: '+JSON.stringify(attributeCoverage));
+    }
+    for (const [filter, attribute] of [['sound','hasSoundFamily'],['visual','hasVisualFamily']]) {
+      await page.locator('#learningSpelling').selectOption(filter);
+      await page.waitForFunction(key=>document.querySelector('.learning-question')?.dataset[key]==='true',attribute);
+      const active=await page.locator('.learning-question').getAttribute('data-'+(filter==='sound'?'has-sound-family':'has-visual-family'));
+      if(active!=='true')throw new Error('Spelling filter '+filter+' selected a card without its matching derived attribute');
+    }
+    await page.locator('#learningSpelling').selectOption('all');
+    for (const term of ['1','2','3']) {
+      await page.locator('#learningTerm').selectOption(term);
+      await page.waitForFunction(value=>document.querySelector('.learning-question')?.dataset.learningTerm===value,term);
+    }
+    await page.locator('#learningTerm').selectOption('all');
+    const difficultySeeds = await page.evaluate(() => {
+      const rows=(window.LEARNING_SCHOOL_DATA?.rows||[]).filter(row=>window.VocabImla?.eligible?.(row,{}));
+      const easy=rows[0],hard=rows.find(row=>row.id!==easy?.id);
+      if(!easy||!hard)throw new Error('Need two Imla-eligible rows to exercise difficulty filters');
+      const now=Date.now(),events=[];
+      for(let i=0;i<3;i++)events.push({itemId:window.VocabLearningManifest.identityForRow(easy),legacyId:easy.id,modeId:'imla',occurredAt:new Date(now-(3-i)*86400000).toISOString(),correct:true,errorTypes:[],hintsUsed:0});
+      for(let i=0;i<2;i++)events.push({itemId:window.VocabLearningManifest.identityForRow(hard),legacyId:hard.id,modeId:'imla',occurredAt:new Date(now-(2-i)*3600000).toISOString(),correct:false,errorTypes:['substitution'],hintsUsed:0});
+      localStorage.setItem('vocab_learning_attempts_v1',JSON.stringify(events));
+      return {easy:easy.id,hard:hard.id};
+    });
+    await page.reload({waitUntil:'load',timeout:120000});
+    await page.waitForSelector('.learning-question #learningAnswer',{timeout:90000});
+    for (const level of ['easy','hard','medium']) {
+      await page.locator('#learningDifficulty').selectOption(level);
+      await page.waitForFunction(value=>document.querySelector('.learning-question')?.dataset.learningDifficulty===value,level);
+    }
+    await page.locator('#learningDifficulty').selectOption('all');
+    console.log('PASS: Term, sound-family, visual-family and history-derived difficulty filters select matching cards across all three terms; coverage counts are visible');
     const filterSeed = await page.evaluate(() => {
       const question=document.querySelector('.learning-question'),button=document.querySelector('#learningMarkMemorized');
       if(!question||!button)throw new Error('Could not locate the current practice item and its memorized control');
