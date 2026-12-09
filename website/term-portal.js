@@ -303,7 +303,9 @@
    else if(["khulasa","speeches","essays"].includes(t)&&activeTerm)await window.ensureFeatureLoaded(activeTerm,t==="essays"?"essays":t);
   }catch(error){const status=$id("globalSearchMeta");if(status)status.textContent="This learning section could not be loaded. Please retry.";console.error(error);return}
   if(request!==tabRequest)return;
-  tab=t;document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));bkSel.hidden=true;chSel.hidden=!(["cards","quiz","khulasa"].includes(t)||(t==="home"&&activeTerm===3&&window.TERM03_UNIT_CHUNK_MODE===true));deck=[];idx=0;flip=false;render()
+  tab=t;
+  if(t==="memorized"){activeTerm=null;$id("termNav").hidden=true;window.__vocabRouteLesson=null}
+  document.querySelectorAll("[data-t]").forEach(x=>x.classList.toggle("on",x.dataset.t===t));bkSel.hidden=true;chSel.hidden=!(["cards","quiz","khulasa"].includes(t)||(t==="home"&&activeTerm===3&&window.TERM03_UNIT_CHUNK_MODE===true));deck=[];idx=0;flip=false;render()
  };
  document.addEventListener("change",e=>{if(e.target&&["newestanLesson","speechChapter","khulasaChapter","ch"].includes(e.target.id))syncRoute()});
  window.addEventListener("hashchange",applyRoute);
