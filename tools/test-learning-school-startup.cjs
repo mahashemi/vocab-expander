@@ -557,6 +557,7 @@ async function waitFor(page, expression, label, timeout = 60000) {
       return ({
         hash:location.hash,
         routeDebug:window.__getVocabRouteDebug?.()||null,
+        listDebug:window.__memorizedListDiagnostics||null,
         title:document.querySelector('.memorized-words-list h3')?.textContent||'',
         count:document.querySelectorAll('#memorizedWordResults .memorized-word-entry').length,
         actions:document.querySelectorAll('#memorizedWordResults [data-memorized-practice]').length,
