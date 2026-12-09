@@ -996,7 +996,7 @@ try{done=new Set(JSON.parse(localStorage.getItem(DKEY)||"[]"))}catch(e){}
 window.__getCustomVocabRows=()=>custom;window.__getDoneIds=()=>[...done];
 window.__setDoneId=(id,marked)=>{if(id==null||id==="")return false;const key=String(id);if(marked)done.add(key);else done.delete(key);saveDone();return done.has(key)};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(custom))}catch(e){}if(window.updateGlobalStats)window.updateGlobalStats()};
-const saveDone=()=>{try{localStorage.setItem(DKEY,JSON.stringify([...done]))}catch(e){}if(window.updateGlobalStats)window.updateGlobalStats()};
+const saveDone=()=>{try{localStorage.setItem(DKEY,JSON.stringify([...done]))}catch(e){}window.__invalidateLearningMemorizedSnapshot?.();if(window.updateGlobalStats)window.updateGlobalStats()};
 const all=()=>{
  const raw=Object.entries(BOOKS).flatMap(([b,rows])=>rows.map(r=>toItem(r,Number(b))));
  const out=[],term2=new Map();
